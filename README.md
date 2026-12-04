@@ -6,6 +6,16 @@ Make a vertical scrolling compilation from an Alexandria media pool. Select clip
 
 Install Rust, Node.js and npm, and ffmpeg (including ffprobe). Install yt-dlp if you want to add a song from a URL. The configured Alexandria server and content storage must be reachable, including from the browser for video previews.
 
+Keep the streamer checkout next to this repository in a directory named
+`clip-streamer`. Cargo reads the shared `scrolling-media` crate from that checkout.
+Both repositories need the changes that add the shared crate and the maker integration.
+
+On Unix, install `pkg-config` and the GStreamer development libraries before
+you build the server. Software H.264 exports also need the GStreamer runtime
+plugins that provide `fdsrc`, `matroskademux`, `videocrop`, `videoconvert`,
+`x264enc`, `h264parse`, and `mp4mux`. Exports with music also need
+`audioconvert`, `avenc_aac`, and `aacparse`.
+
 ## Development
 
 Build the frontend once before compiling the server, because the server embeds its assets:
@@ -44,3 +54,15 @@ The binary embeds the built frontend and serves the UI and API from one origin; 
 | `GPU` | `false` | Set to `true` to use GPU encoding by default |
 
 Choose filters and generate a pool, select at least two clips and adjust their ranges, then choose render settings and download the finished file. Jobs and selections are held in memory and are lost when the server or page is restarted.
+
+## Render pipeline and live preview
+
+FFmpeg composes the timeline, including clip order, trim ranges, looping, crop,
+scroll easing, text, and music. On Unix, the maker pipes that timeline to
+`scrolling-media` for software H.264 MP4 exports with even dimensions of at
+least 16 pixels. Other export settings use the FFmpeg encoder and muxer.
+
+The shared crate also supports HLS output. A browser preview can use the same
+timeline with the HLS output in a separate preview job. Playback can start
+after the job writes a complete segment. The preview job needs to stop and
+remove its files when the preview expires or the settings change.

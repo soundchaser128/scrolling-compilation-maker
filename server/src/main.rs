@@ -3,10 +3,13 @@ mod assets;
 mod config;
 mod error;
 mod ffmpeg;
+#[cfg(unix)]
+mod gst_output;
 mod jobs;
 mod song;
 mod source;
 mod state;
+mod timeline;
 mod types;
 
 #[tokio::main]

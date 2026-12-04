@@ -19,3 +19,10 @@ tokio-util = { version = "0.7", features = ["io"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(unix)'.dependencies]
+gstreamer = "0.25.4"
+scrolling-media = { path = "../../clip-streamer/crates/scrolling-media" }
+
+[dev-dependencies]
+tempfile = "3"

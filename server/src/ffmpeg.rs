@@ -1,4 +1,7 @@
-use crate::types::{ClipInfo, EncodingArgs, ScrollEasing};
+use crate::{
+    timeline::ScrollTimeline,
+    types::{ClipInfo, EncodingArgs, ScrollEasing},
+};
 use color_eyre::{Result, eyre::bail};
 use std::{
     path::{Path, PathBuf},
@@ -17,46 +20,17 @@ pub enum Text {
     Tags,
 }
 
-/// Invert the same blended smoothstep used by the scrolling crop.
-fn time_at_offset(offset: f64, max_offset: u32, duration: u32, easing: ScrollEasing) -> f64 {
-    if max_offset == 0 {
-        return 0.0;
-    }
-    let target = (offset / max_offset as f64).clamp(0.0, 1.0);
-    let progress = match easing {
-        ScrollEasing::Linear => target,
-        ScrollEasing::Ease => {
-            let (mut low, mut high) = (0.0, 1.0);
-            for _ in 0..50 {
-                let mid = (low + high) / 2.0;
-                let value = 0.3 * mid + 0.7 * mid * mid * (3.0 - 2.0 * mid);
-                if value < target {
-                    low = mid;
-                } else {
-                    high = mid;
-                }
-            }
-            (low + high) / 2.0
-        }
-    };
-    progress * duration as f64
-}
-
 fn build_filter_graph(
     clips: &[ClipInfo],
-    viewport_width: u32,
+    timeline: &ScrollTimeline,
     viewport_height: u32,
-    duration_secs: u32,
-    max_offset: u32,
     text: Option<Text>,
-    easing: ScrollEasing,
 ) -> String {
     let n = clips.len();
     let mut parts = Vec::new();
 
     // Scale each input to the target height, optionally crop to aspect ratio,
     // with optional performer name overlay
-    let mut left = 0u32;
     for (i, clip) in clips.iter().enumerate() {
         let mut chain = format!(
             "[{i}:v]fps=30,scale={w}:{h},setpts=PTS-STARTPTS",
@@ -65,16 +39,10 @@ fn build_filter_graph(
         );
         // Hold the first frame until entrance, so the selected source start is
         // the first frame seen instead of an arbitrary phase of a looping input.
-        let enter = time_at_offset(
-            left as f64 - viewport_width as f64,
-            max_offset,
-            duration_secs,
-            easing,
-        );
+        let enter = timeline.entrance_seconds[i];
         if enter > 0.0 && !clip.is_image {
             chain.push_str(&format!(",tpad=start_mode=clone:start_duration={enter:.6}"));
         }
-        left += clip.output_width;
         // Center-crop wider clips to the target aspect ratio
         if clip.output_width < clip.scaled_width {
             let cw = clip.output_width;
@@ -101,9 +69,11 @@ fn build_filter_graph(
     parts.push(format!("{inputs}hstack=inputs={n}[canvas]"));
 
     // Crop with scrolling offset
-    let d = duration_secs;
+    let viewport_width = timeline.viewport_width;
+    let max_offset = timeline.max_offset;
+    let d = timeline.duration_secs;
     let p = format!("min(t/{d},1)");
-    let offset_expr = match easing {
+    let offset_expr = match timeline.easing {
         ScrollEasing::Linear => {
             format!("{p}*{max_offset}")
         }
@@ -210,24 +180,28 @@ pub async fn render(params: RenderParams) -> Result<()> {
         progress,
     } = params;
 
-    let total_width: u32 = clips.iter().map(|c| c.output_width).sum();
-    if total_width <= viewport_width {
-        bail!(
-            "Total canvas width ({total_width}) must exceed viewport width ({viewport_width}). \
-             Select more clips or a narrower viewport."
-        );
-    }
-    let max_offset = total_width - viewport_width;
+    let timeline = ScrollTimeline::new(&clips, viewport_width, duration_secs, easing)?;
+    let filter_graph = build_filter_graph(&clips, &timeline, viewport_height, text);
 
-    let filter_graph = build_filter_graph(
-        &clips,
-        viewport_width,
-        viewport_height,
-        duration_secs,
-        max_offset,
-        text,
-        easing,
-    );
+    #[cfg(unix)]
+    let shared_output = match encoding.preset_args.as_slice() {
+        [flag, preset]
+            if encoding.codec == "libx264"
+                && flag == "-preset"
+                && viewport_width >= 16
+                && viewport_height >= 16
+                && viewport_width.is_multiple_of(2)
+                && viewport_height.is_multiple_of(2) =>
+        {
+            Some(crate::gst_output::Mp4Output {
+                speed_preset: preset,
+                crf: encoding.quality_value,
+                with_audio: audio_path.is_some(),
+                right_padding: viewport_width.next_multiple_of(8) - viewport_width,
+            })
+        }
+        _ => None,
+    };
     tracing::debug!("built ffmpeg filter graph");
 
     let mut cmd = tokio::process::Command::new("ffmpeg");
@@ -247,6 +221,15 @@ pub async fn render(params: RenderParams) -> Result<()> {
         cmd.arg("-stream_loop").arg("-1").arg("-i").arg(audio);
     }
 
+    cmd.arg("-t").arg(duration_secs.to_string());
+
+    #[cfg(unix)]
+    if let Some(shared_output) = shared_output {
+        return shared_output
+            .render(cmd, &output, &progress, audio_input_index, &filter_graph)
+            .await;
+    }
+
     cmd.arg("-filter_complex").arg(&filter_graph);
     cmd.arg("-map").arg("[out]");
     if audio_path.is_some() {
@@ -255,7 +238,6 @@ pub async fn render(params: RenderParams) -> Result<()> {
     } else {
         cmd.arg("-an");
     }
-    cmd.arg("-t").arg(duration_secs.to_string());
     cmd.arg("-c:v").arg(&encoding.codec);
     for arg in &encoding.preset_args {
         cmd.arg(arg);
@@ -298,15 +280,76 @@ pub async fn render(params: RenderParams) -> Result<()> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn entrance_time_matches_scroll_position() {
-        assert_eq!(time_at_offset(-100.0, 400, 60, ScrollEasing::Linear), 0.0);
-        assert_eq!(time_at_offset(200.0, 400, 60, ScrollEasing::Linear), 30.0);
-        assert_eq!(time_at_offset(500.0, 400, 60, ScrollEasing::Linear), 60.0);
-        for fraction in [0.1, 0.25, 0.5, 0.8] {
-            let t = time_at_offset(fraction * 400.0, 400, 60, ScrollEasing::Ease) / 60.0;
-            let position = 0.3 * t + 0.7 * t * t * (3.0 - 2.0 * t);
-            assert!((position - fraction).abs() < 1e-10);
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn software_h264_export_writes_the_compilation_with_or_without_music() {
+        use crate::types::{Codec, Effort, Quality};
+
+        let directory = tempfile::tempdir().unwrap();
+        let clip_path = directory.path().join("clip.mkv");
+        let song_path = directory.path().join("song.wav");
+        for (source, path) in [
+            ("testsrc2=size=128x98:rate=30:duration=0.5", &clip_path),
+            ("sine=frequency=440:duration=0.5", &song_path),
+        ] {
+            let status = Command::new("ffmpeg")
+                .args(["-v", "error", "-f", "lavfi", "-i", source])
+                .arg(path)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        let clip = || ClipInfo {
+            path: clip_path.to_str().unwrap().into(),
+            scaled_width: 128,
+            output_width: 128,
+            performers: vec![],
+            tags: vec![],
+            popularity: 0.0,
+            is_image: false,
+        };
+
+        for with_music in [false, true] {
+            let output = directory.path().join(format!("music-{with_music}.mp4"));
+            let progress = Arc::new(AtomicU64::new(0));
+            tokio::time::timeout(
+                std::time::Duration::from_secs(30),
+                render(RenderParams {
+                    clips: vec![clip(), clip()],
+                    output: output.clone(),
+                    viewport_width: 162,
+                    viewport_height: 98,
+                    duration_secs: 3,
+                    encoding: EncodingArgs::new(&Codec::X264, &Quality::High, &Effort::High, false),
+                    text: None,
+                    audio_path: with_music.then(|| song_path.clone()),
+                    easing: ScrollEasing::Ease,
+                    progress: progress.clone(),
+                }),
+            )
+            .await
+            .expect("software H.264 render stalled")
+            .unwrap();
+
+            let probe = Command::new("ffprobe")
+                .args(["-v", "error", "-show_streams", "-of", "json"])
+                .arg(&output)
+                .output()
+                .unwrap();
+            assert!(probe.status.success());
+            let probe: serde_json::Value = serde_json::from_slice(&probe.stdout).unwrap();
+            let streams = probe["streams"].as_array().unwrap();
+            let video = &streams[0];
+            assert_eq!(video["codec_name"], "h264");
+            assert_eq!(video["width"], 162);
+            assert_eq!(video["height"], 98);
+            assert_eq!(video["nb_frames"], "90");
+            assert_eq!(streams.len(), if with_music { 2 } else { 1 });
+            if with_music {
+                assert_eq!(streams[1]["codec_name"], "aac");
+            }
+            assert!(progress.load(Ordering::Relaxed) >= 2_900_000);
+            assert!(!output.with_extension("mp4.part").exists());
         }
     }
 
@@ -323,7 +366,8 @@ mod tests {
                 is_image: false,
             })
             .collect();
-        let graph = build_filter_graph(&clips, 100, 100, 60, 300, None, ScrollEasing::Linear);
+        let timeline = ScrollTimeline::new(&clips, 100, 60, ScrollEasing::Linear).unwrap();
+        let graph = build_filter_graph(&clips, &timeline, 100, None);
         assert!(graph.contains("tpad=start_mode=clone:start_duration=20.000000[v2]"));
         assert!(graph.contains("tpad=start_mode=clone:start_duration=40.000000[v3]"));
         assert!(!graph.contains("start_duration=0.000000"));
@@ -340,15 +384,9 @@ mod tests {
             popularity: 0.0,
             is_image: false,
         };
-        let graph = build_filter_graph(
-            &[clip(), clip()],
-            64,
-            128,
-            60,
-            96,
-            None,
-            ScrollEasing::Linear,
-        );
+        let clips = [clip(), clip()];
+        let timeline = ScrollTimeline::new(&clips, 64, 60, ScrollEasing::Linear).unwrap();
+        let graph = build_filter_graph(&clips, &timeline, 128, None);
         assert!(graph.contains("[v0][v1]hstack=inputs=2"));
         assert!(graph.contains("crop=80:128"));
         assert!(graph.contains("min(t/60,1)*96"));
