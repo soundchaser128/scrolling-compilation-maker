@@ -35,5 +35,8 @@
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
+  },
+  "dependencies": {
+    "hls.js": "^1.7.4"
   }
 }

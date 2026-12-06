@@ -3,10 +3,24 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import TimingSettings from '#lib/components/TimingSettings.svelte';
+  import CompilationOptions from '#lib/components/CompilationOptions.svelte';
+  import CompilationPreview from '#lib/components/CompilationPreview.svelte';
+  import { clipWidth } from '#lib/timing.js';
   import ClipGrid from '#lib/components/ClipGrid.svelte';
-  import { workflow, saveWorkflow } from '#lib/workflow.svelte.js';
+  import { compilationRequest, workflow, saveWorkflow } from '#lib/workflow.svelte.js';
 
   let selected = $derived(new Set(workflow.selected));
+  let request = $derived(compilationRequest());
+  let previewDisabled = $derived(
+    selected.size < 2 ||
+      !Number.isInteger(workflow.timing.duration_secs) ||
+      workflow.timing.duration_secs < 1 ||
+      workflow.timing.duration_secs > 120 ||
+      (workflow.clips ?? []).reduce(
+        (width, clip) => width + (selected.has(clip.id) ? clipWidth(clip, workflow.timing) : 0),
+        0
+      ) <= workflow.timing.viewport_width
+  );
 
   onMount(() => {
     if (workflow.clips === null) void goto(resolve('/'), { replaceState: true });
@@ -46,6 +60,14 @@
   </div>
   <TimingSettings />
   {#if workflow.clips.length}
+    <div class="mb-6 rounded-box border border-base-300 bg-base-100 p-5">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <CompilationOptions />
+      </div>
+      {#key JSON.stringify(request)}
+        <CompilationPreview {request} disabled={previewDisabled} />
+      {/key}
+    </div>
     <ClipGrid
       clips={workflow.clips}
       {selected}

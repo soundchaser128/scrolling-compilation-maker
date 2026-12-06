@@ -2,10 +2,8 @@ mod api;
 mod assets;
 mod config;
 mod error;
-mod ffmpeg;
-#[cfg(unix)]
-mod gst_output;
 mod jobs;
+mod render;
 mod song;
 mod source;
 mod state;
@@ -24,7 +22,7 @@ async fn main() -> color_eyre::Result<()> {
         .init();
 
     let config = config::Config::from_env();
-    ffmpeg::check_ffmpeg()?;
+    gstreamer::init()?;
     let bind_addr = config.bind_addr.clone();
     let state = state::AppState::new(config)?;
     let app = api::router(state).fallback(assets::serve);

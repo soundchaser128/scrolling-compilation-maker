@@ -1,20 +1,22 @@
 # Scrolling Compilation Maker
 
-Make a vertical scrolling compilation from an Alexandria media pool. Select clips, choose a time range in each, and render a video to download. Each selected segment loops while the viewport scrolls across the strip. Video trims use stream copy, so the start and end can land on nearby keyframes.
+Make a scrolling compilation from an Alexandria media pool. Select clips and set
+their start times. Generate a preview on the clip selection page, or continue
+to the render page to export an MP4.
 
 ## Requirements
 
-Install Rust, Node.js and npm, and ffmpeg (including ffprobe). Install yt-dlp if you want to add a song from a URL. The configured Alexandria server and content storage must be reachable, including from the browser for video previews.
+Install Rust, Node.js, npm, and GStreamer with its development libraries.
+Install `pkg-config` so Cargo can find GStreamer. Keep the streamer checkout
+next to this repository in a directory named `clip-streamer`. Cargo reads the
+shared `scrolling-media` crate from that checkout.
 
-Keep the streamer checkout next to this repository in a directory named
-`clip-streamer`. Cargo reads the shared `scrolling-media` crate from that checkout.
-Both repositories need the changes that add the shared crate and the maker integration.
-
-On Unix, install `pkg-config` and the GStreamer development libraries before
-you build the server. Software H.264 exports also need the GStreamer runtime
-plugins that provide `fdsrc`, `matroskademux`, `videocrop`, `videoconvert`,
-`x264enc`, `h264parse`, and `mp4mux`. Exports with music also need
-`audioconvert`, `avenc_aac`, and `aacparse`.
+GStreamer needs plugins for HTTP sources, playback, and the codecs used by
+your clips. Preview and H.264 export need `x264enc` and `h264parse`. Preview
+needs `hlssink2`. Export needs `mp4mux`. Text overlays need `textoverlay`.
+Music needs `avenc_aac`, `aacparse`, and `yt-dlp`. HEVC and AV1 exports need
+`x265enc` and `svtav1enc`, respectively. GPU exports use VideoToolbox on macOS
+or NVENC on other platforms. On macOS, AV1 uses the software encoder.
 
 ## Development
 
@@ -55,14 +57,13 @@ The binary embeds the built frontend and serves the UI and API from one origin; 
 
 Choose filters and generate a pool, select at least two clips and adjust their ranges, then choose render settings and download the finished file. Jobs and selections are held in memory and are lost when the server or page is restarted.
 
-## Render pipeline and live preview
+## Compilation preview
 
-FFmpeg composes the timeline, including clip order, trim ranges, looping, crop,
-scroll easing, text, and music. On Unix, the maker pipes that timeline to
-`scrolling-media` for software H.264 MP4 exports with even dimensions of at
-least 16 pixels. Other export settings use the FFmpeg encoder and muxer.
+On the clip selection page, choose at least two clips and select **Generate
+preview**. Playback becomes available after the first HLS segment. The preview
+uses the current trim ranges, scroll settings, overlays, and music. Changes to
+those settings clear the old preview. You can generate another one as needed.
 
-The shared crate also supports HLS output. A browser preview can use the same
-timeline with the HLS output in a separate preview job. Playback can start
-after the job writes a complete segment. The preview job needs to stop and
-remove its files when the preview expires or the settings change.
+Preview and export use the same timeline and GStreamer rendering code. Preview
+uses H.264 and scales the longer edge to at most 720 pixels. Export uses the
+chosen resolution, codec, and quality. Preview jobs expire after 15 minutes.

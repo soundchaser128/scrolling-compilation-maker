@@ -1,30 +1,25 @@
 <script lang="ts">
-  import type { Codec, Effort, Quality } from '#lib/types.js';
+  import type { Codec, Effort, Quality, RenderRequest } from '#lib/types.js';
 
+  import CompilationOptions from './CompilationOptions.svelte';
   import TimingSettings from './TimingSettings.svelte';
-  import { workflow } from '#lib/workflow.svelte.js';
+  import { compilationRequest, workflow } from '#lib/workflow.svelte.js';
 
   let codec = $state<Codec>('x264');
   let quality = $state<Quality>('medium');
   let effort = $state<Effort>('medium');
   let gpu = $state(false);
-  let text = $state<'performers' | 'tags' | 'none'>('none');
-  let song = $state('');
-
-  let { onRender }: { onRender: (o: Record<string, unknown>) => void } = $props();
+  let { onRender }: { onRender: (request: RenderRequest) => void } = $props();
 
   function submit() {
-    onRender({
-      codec,
-      quality,
-      effort,
-      ...workflow.timing,
-      gpu,
-      text: text === 'none' ? null : text,
-      crop: workflow.timing.crop || null,
-      song: song || null
-    });
+    onRender({ ...compilationRequest(), codec, quality, effort, gpu });
   }
+
+  let valid = $derived(
+    Number.isInteger(workflow.timing.duration_secs) &&
+      workflow.timing.duration_secs >= 1 &&
+      workflow.timing.duration_secs <= 120
+  );
 </script>
 
 <section class="card bg-base-100 shadow-sm card-border">
@@ -54,36 +49,17 @@
           ></select
         ></label
       >
-      <label class="field"
-        ><span>Overlay text</span><select class="select w-full" bind:value={text}
-          ><option value="none">None</option><option value="performers">Performers</option><option
-            value="tags">Tags</option
-          ></select
-        ></label
-      >
-      <label class="field"
-        ><span>Song URL</span><input
-          class="input w-full"
-          bind:value={song}
-          placeholder="Optional"
-        /></label
-      >
+      <CompilationOptions />
       <label class="flex items-center gap-3 self-end rounded-box border border-base-300 p-3"
         ><input class="checkbox" type="checkbox" bind:checked={gpu} /><span
           class="text-sm font-bold">GPU encoding</span
         ></label
       >
     </div>
-    <div class="mt-7 border-t border-base-300 pt-6">
-      <button
-        class="btn btn-neutral"
-        onclick={submit}
-        disabled={!(
-          workflow.timing.duration_secs >= 1 &&
-          workflow.timing.duration_secs <= 120 &&
-          Number.isInteger(workflow.timing.duration_secs)
-        )}>Render compilation <span aria-hidden="true">→</span></button
-      >
+    <div class="mt-6 border-t border-base-300 pt-6">
+      <button class="btn btn-neutral" onclick={submit} disabled={!valid}>
+        Render compilation <span aria-hidden="true">→</span>
+      </button>
     </div>
   </div>
 </section>

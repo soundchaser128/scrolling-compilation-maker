@@ -3,8 +3,7 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
-  import type { ClipSelection, RenderRequest } from '#lib/types.js';
-  import { estimateVisibility, excerptRange } from '#lib/timing.js';
+  import type { RenderRequest } from '#lib/types.js';
   import RenderForm from '#lib/components/RenderForm.svelte';
   import RenderProgress from '#lib/components/RenderProgress.svelte';
   import { workflow, saveWorkflow } from '#lib/workflow.svelte.js';
@@ -16,25 +15,8 @@
     else if (workflow.selected.length < 2) void goto(resolve('/clips'), { replaceState: true });
   });
 
-  async function onRender(opts: Record<string, unknown>) {
+  async function onRender(body: RenderRequest) {
     if (loading) return;
-    const chosen = (workflow.clips ?? []).filter((c) => workflow.selected.includes(c.id));
-    const visibility = estimateVisibility(chosen, workflow.timing);
-    const selections: ClipSelection[] = chosen.map((c) => ({
-      id: c.id,
-      content_url: c.content_url,
-      title: c.title,
-      alexandria_url: c.alexandria_url,
-      file_type: c.file_type,
-      mime_type: c.mime_type,
-      width: c.width,
-      height: c.height,
-      start_ms: excerptRange(c, workflow.ranges[c.id]?.[0] ?? 0, visibility[c.id])[0],
-      end_ms: excerptRange(c, workflow.ranges[c.id]?.[0] ?? 0, visibility[c.id])[1],
-      performers: c.performers,
-      tags: c.tags
-    }));
-    const body = { ...opts, clips: selections } as RenderRequest;
     loading = true;
     error = null;
     try {

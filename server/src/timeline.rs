@@ -2,7 +2,6 @@ use crate::types::{ClipInfo, ScrollEasing};
 use color_eyre::eyre::{OptionExt, Result, bail};
 
 pub(crate) struct ScrollTimeline {
-    pub viewport_width: u32,
     pub duration_secs: u32,
     pub max_offset: u32,
     pub easing: ScrollEasing,
@@ -43,12 +42,16 @@ impl ScrollTimeline {
             .collect();
 
         Ok(Self {
-            viewport_width,
             duration_secs,
             max_offset,
             easing,
             entrance_seconds,
         })
+    }
+
+    pub fn offset_at(&self, seconds: f64) -> u32 {
+        let progress = (seconds / f64::from(self.duration_secs)).clamp(0.0, 1.0);
+        (scroll_progress(progress, self.easing) * f64::from(self.max_offset)).round() as u32
     }
 }
 
@@ -64,7 +67,7 @@ fn time_at_offset(offset: f64, max_offset: u32, duration: u32, easing: ScrollEas
             let (mut low, mut high) = (0.0, 1.0);
             for _ in 0..50 {
                 let mid = (low + high) / 2.0;
-                let value = 0.3 * mid + 0.7 * mid * mid * (3.0 - 2.0 * mid);
+                let value = scroll_progress(mid, easing);
                 if value < target {
                     low = mid;
                 } else {
@@ -75,6 +78,13 @@ fn time_at_offset(offset: f64, max_offset: u32, duration: u32, easing: ScrollEas
         }
     };
     progress * duration as f64
+}
+
+fn scroll_progress(progress: f64, easing: ScrollEasing) -> f64 {
+    match easing {
+        ScrollEasing::Linear => progress,
+        ScrollEasing::Ease => 0.3 * progress + 0.7 * progress * progress * (3.0 - 2.0 * progress),
+    }
 }
 
 #[cfg(test)]

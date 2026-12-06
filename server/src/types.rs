@@ -136,16 +136,13 @@ pub fn extension_for_mime(mime: &str) -> &'static str {
     }
 }
 
-#[allow(unused)]
 pub struct ClipInfo {
-    pub path: String,
-    /// Width after scaling to viewport height (preserving aspect ratio).
+    pub uri: String,
     pub scaled_width: u32,
-    /// Width after optional crop (same as scaled_width if no crop).
     pub output_width: u32,
-    pub performers: Vec<String>,
-    pub tags: Vec<String>,
-    pub popularity: f32,
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub overlay: Option<String>,
     pub is_image: bool,
 }
 
@@ -179,168 +176,6 @@ pub enum Effort {
     Low,
     Medium,
     High,
-}
-
-pub struct EncodingArgs {
-    pub codec: String,
-    pub quality_flag: &'static str,
-    pub quality_value: u32,
-    pub preset_args: Vec<String>,
-}
-
-impl EncodingArgs {
-    pub fn new(codec: &Codec, quality: &Quality, effort: &Effort, gpu: bool) -> Self {
-        if gpu {
-            if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-                Self::videotoolbox(codec, quality)
-            } else {
-                Self::nvenc(codec, quality, effort)
-            }
-        } else {
-            Self::software(codec, quality, effort)
-        }
-    }
-
-    fn software(codec: &Codec, quality: &Quality, effort: &Effort) -> Self {
-        let (codec_name, crf) = match codec {
-            Codec::X264 => (
-                "libx264",
-                match quality {
-                    Quality::Low => 28,
-                    Quality::Medium => 23,
-                    Quality::High => 18,
-                    Quality::VeryHigh => 14,
-                },
-            ),
-            Codec::Hevc => (
-                "libx265",
-                match quality {
-                    Quality::Low => 32,
-                    Quality::Medium => 28,
-                    Quality::High => 23,
-                    Quality::VeryHigh => 18,
-                },
-            ),
-            Codec::Av1 => (
-                "libsvtav1",
-                match quality {
-                    Quality::Low => 38,
-                    Quality::Medium => 32,
-                    Quality::High => 26,
-                    Quality::VeryHigh => 20,
-                },
-            ),
-        };
-
-        let preset = match codec {
-            Codec::X264 | Codec::Hevc => match effort {
-                Effort::Low => "ultrafast",
-                Effort::Medium => "medium",
-                Effort::High => "veryslow",
-            },
-            Codec::Av1 => match effort {
-                Effort::Low => "10",
-                Effort::Medium => "6",
-                Effort::High => "2",
-            },
-        };
-
-        EncodingArgs {
-            codec: codec_name.to_string(),
-            quality_flag: "-crf",
-            quality_value: crf,
-            preset_args: vec!["-preset".to_string(), preset.to_string()],
-        }
-    }
-
-    fn nvenc(codec: &Codec, quality: &Quality, effort: &Effort) -> Self {
-        let (codec_name, cq) = match codec {
-            Codec::X264 => (
-                "h264_nvenc",
-                match quality {
-                    Quality::Low => 32,
-                    Quality::Medium => 26,
-                    Quality::High => 20,
-                    Quality::VeryHigh => 16,
-                },
-            ),
-            Codec::Hevc => (
-                "hevc_nvenc",
-                match quality {
-                    Quality::Low => 34,
-                    Quality::Medium => 28,
-                    Quality::High => 22,
-                    Quality::VeryHigh => 18,
-                },
-            ),
-            Codec::Av1 => (
-                "av1_nvenc",
-                match quality {
-                    Quality::Low => 38,
-                    Quality::Medium => 32,
-                    Quality::High => 26,
-                    Quality::VeryHigh => 20,
-                },
-            ),
-        };
-
-        let preset = match effort {
-            Effort::Low => "p1",
-            Effort::Medium => "p4",
-            Effort::High => "p7",
-        };
-
-        EncodingArgs {
-            codec: codec_name.to_string(),
-            quality_flag: "-cq",
-            quality_value: cq,
-            preset_args: vec![
-                "-preset".to_string(),
-                preset.to_string(),
-                "-rc".to_string(),
-                "vbr".to_string(),
-            ],
-        }
-    }
-
-    fn videotoolbox(codec: &Codec, quality: &Quality) -> Self {
-        let (codec_name, q) = match codec {
-            Codec::X264 => (
-                "h264_videotoolbox",
-                match quality {
-                    Quality::Low => 65,
-                    Quality::Medium => 55,
-                    Quality::High => 42,
-                    Quality::VeryHigh => 30,
-                },
-            ),
-            Codec::Hevc => (
-                "hevc_videotoolbox",
-                match quality {
-                    Quality::Low => 65,
-                    Quality::Medium => 55,
-                    Quality::High => 42,
-                    Quality::VeryHigh => 30,
-                },
-            ),
-            Codec::Av1 => {
-                // VideoToolbox doesn't support AV1 encoding; fall back to software
-                return Self::software(codec, quality, &Effort::Medium);
-            }
-        };
-
-        EncodingArgs {
-            codec: codec_name.to_string(),
-            quality_flag: "-q:v",
-            quality_value: q,
-            preset_args: vec![
-                "-allow_sw".to_string(),
-                "1".to_string(),
-                "-realtime".to_string(),
-                "0".to_string(),
-            ],
-        }
-    }
 }
 
 impl std::fmt::Display for Orientation {

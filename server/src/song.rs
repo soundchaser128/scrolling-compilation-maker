@@ -1,28 +1,32 @@
-use color_eyre::Result;
+use color_eyre::{Result, eyre::bail};
 use std::path::{Path, PathBuf};
 
-/// Download audio (blocking) off the async runtime.
 #[tracing::instrument(skip_all, err)]
 pub async fn download_song(url: &str, dest_dir: &Path) -> Result<PathBuf> {
-    let url = url.to_string();
-    let dest = dest_dir.to_path_buf();
-    tokio::task::spawn_blocking(move || download_song_blocking(&url, &dest))
-        .await
-        .map_err(|e| color_eyre::eyre::eyre!("song download task panicked: {e}"))?
-}
-
-fn download_song_blocking(url: &str, dest_dir: &Path) -> Result<PathBuf> {
-    let status = std::process::Command::new("yt-dlp")
-        .args(["-x", "--audio-format", "m4a", "-o"])
+    let output = tokio::process::Command::new("yt-dlp")
+        .args([
+            "--ignore-config",
+            "--no-playlist",
+            "-f",
+            "bestaudio/best",
+            "--print",
+            "after_move:filepath",
+            "-o",
+        ])
         .arg(dest_dir.join("song.%(ext)s"))
-        .arg(url)
-        .status()?;
-    if !status.success() {
-        color_eyre::eyre::bail!("yt-dlp failed: {status}");
+        .args(["--", url])
+        .kill_on_drop(true)
+        .output()
+        .await?;
+    if !output.status.success() {
+        bail!(
+            "Song download failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
-    let path = dest_dir.join("song.m4a");
-    if !path.exists() {
-        color_eyre::eyre::bail!("yt-dlp did not produce audio");
+    let path = PathBuf::from(String::from_utf8(output.stdout)?.trim());
+    if !path.is_file() {
+        bail!("Song download produced no file");
     }
     Ok(path)
 }

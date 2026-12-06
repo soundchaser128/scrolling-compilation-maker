@@ -147,6 +147,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/pool", post(create_pool))
         .route("/api/render", post(start_render))
         .route("/api/render/{id}", get(render_status))
+        .route("/api/preview", post(start_preview))
+        .route(
+            "/api/preview/{id}",
+            get(render_status).delete(cancel_preview),
+        )
+        .route("/api/preview/{id}/{file}", get(preview_file))
         .route("/api/output/{id}", get(download_output))
         .route("/api/summary/{id}", get(download_summary))
         .with_state(state)
@@ -154,15 +160,16 @@ pub fn router(state: AppState) -> Router {
 
 use axum::extract::Path;
 use std::{
-    path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
 };
 use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 
 use crate::{
-    ffmpeg::{self, RenderParams},
     jobs::{JobState, JobStatus},
-    types::{AspectRatio, ClipInfo, Codec, Effort, EncodingArgs, Quality, ScrollEasing},
+    render::{self, ExportEncoding, RenderMode, RenderParams, Text},
+    types::{AspectRatio, ClipInfo, Codec, Effort, Quality, ScrollEasing},
 };
 
 #[derive(Deserialize)]
@@ -213,7 +220,7 @@ pub struct RenderRequest {
     #[serde(default)]
     pub easing: ScrollEasing,
     #[serde(default)]
-    pub text: Option<ffmpeg::Text>,
+    pub text: Option<Text>,
     pub crop: Option<String>,
     pub song: Option<String>,
 }
@@ -228,108 +235,117 @@ fn default_60() -> u32 {
     60
 }
 
-#[tracing::instrument(skip_all, fields(job_id = %id, clip_count = req.clips.len(), duration_secs = req.duration_secs))]
+const PREVIEW_TTL: Duration = Duration::from_secs(15 * 60);
+
 async fn run_render(
-    state: AppState,
+    state: &AppState,
     req: RenderRequest,
     status: Arc<Mutex<JobStatus>>,
     id: Uuid,
     progress: Arc<AtomicU64>,
+    cancel: CancellationToken,
+    preview: bool,
 ) {
-    tracing::info!("render started");
-    let result: color_eyre::Result<PathBuf> = async {
-        if req.clips.is_empty() {
-            color_eyre::eyre::bail!("select at least one clip");
-        }
-
+    status.lock().await.state = JobState::Running;
+    let job_dir = state.work_dir.join(id.to_string());
+    let output = state.config.output_dir.join(format!("{id}.mp4"));
+    let partial = output.with_extension("mp4.part");
+    let result: color_eyre::Result<()> = async {
         let crop_width = req
             .crop
             .as_deref()
             .map(AspectRatio::parse)
             .transpose()
-            .map_err(|e| color_eyre::eyre::eyre!(e))?
-            .map(|a| a.crop_width(req.viewport_height));
+            .map_err(|error| color_eyre::eyre::eyre!(error))?
+            .map(|aspect| aspect.crop_width(req.viewport_height));
+        let clips: Vec<_> = req
+            .clips
+            .iter()
+            .map(|sel| {
+                let width =
+                    (sel.width as u64 * u64::from(req.viewport_height) / sel.height as u64).max(1);
+                let scaled_width = i32::try_from(width.next_multiple_of(2))? as u32;
+                Ok::<_, color_eyre::Report>(ClipInfo {
+                    uri: sel.content_url.clone(),
+                    scaled_width,
+                    output_width: crop_width.map_or(scaled_width, |width| scaled_width.min(width)),
+                    start_ms: sel.start_ms,
+                    end_ms: sel.end_ms,
+                    overlay: req
+                        .text
+                        .map(|text| match text {
+                            Text::Performers => sel.performers.join(", "),
+                            Text::Tags => sel.tags.join(", "),
+                        })
+                        .filter(|text| !text.is_empty()),
+                    is_image: sel.file_type == "image",
+                })
+            })
+            .collect::<Result<_, _>>()?;
 
-        let job_dir = state.work_dir.join(id.to_string());
         tokio::fs::create_dir_all(&job_dir).await?;
-        // 1. Prepare inputs: trim videos with a sub-range to local segments
-        let mut clips: Vec<ClipInfo> = Vec::with_capacity(req.clips.len());
-        for (i, sel) in req.clips.iter().enumerate() {
-            let is_image = sel.file_type == "image";
-            let (w, h) = (sel.width as u32, sel.height as u32);
-
-            let mut scaled_w = if h == 0 {
-                req.viewport_width
-            } else {
-                (w as u64 * req.viewport_height as u64 / h as u64) as u32
+        let audio = if let Some(song) = &req.song {
+            let song = tokio::select! {
+                result = crate::song::download_song(song, &job_dir) => result?,
+                () = cancel.cancelled() => color_eyre::eyre::bail!("Render canceled"),
             };
-            scaled_w += scaled_w % 2;
-            let output_w = crop_width.map(|cw| scaled_w.min(cw)).unwrap_or(scaled_w);
-
-            let path = if !is_image && sel.end_ms > sel.start_ms {
-                let seg = job_dir.join(format!("seg-{i}.mkv"));
-                ffmpeg::trim_clip(&sel.content_url, sel.start_ms, sel.end_ms, &seg).await?;
-                seg.to_string_lossy().into_owned()
-            } else {
-                sel.content_url.clone()
-            };
-
-            clips.push(ClipInfo {
-                path,
-                scaled_width: scaled_w,
-                output_width: output_w,
-                performers: sel.performers.clone(),
-                tags: sel.tags.clone(),
-                popularity: 0.0,
-                is_image,
-            });
-        }
-
-        // 2. Optional audio
-        let audio_path = if let Some(song) = &req.song {
-            Some(crate::song::download_song(song, &job_dir).await?)
+            Some(song)
         } else {
             None
         };
-
-        // 3. Render
-        let output = state.config.output_dir.join(format!("{id}.mp4"));
-        let gpu = req.gpu || state.config.gpu;
-        ffmpeg::render(RenderParams {
+        let mode = if preview {
+            RenderMode::Preview(job_dir.clone())
+        } else {
+            RenderMode::Export {
+                path: partial.clone(),
+                encoding: ExportEncoding::new(
+                    req.codec,
+                    req.quality,
+                    req.effort,
+                    req.gpu || state.config.gpu,
+                ),
+            }
+        };
+        let params = RenderParams {
             clips,
-            output: output.clone(),
-            viewport_width: req.viewport_width,
-            viewport_height: req.viewport_height,
+            mode,
+            width: req.viewport_width,
+            height: req.viewport_height,
             duration_secs: req.duration_secs,
-            encoding: EncodingArgs::new(&req.codec, &req.quality, &req.effort, gpu),
-            text: req.text,
-            audio_path,
+            audio,
             easing: req.easing,
             progress,
-        })
-        .await?;
-
-        tokio::fs::write(
-            state.config.output_dir.join(format!("{id}.md")),
-            markdown_summary(&req.clips),
-        )
-        .await?;
-        Ok(output)
+            cancel,
+        };
+        tokio::task::spawn_blocking(move || render::render(params)).await??;
+        if !preview {
+            tokio::fs::write(
+                state.config.output_dir.join(format!("{id}.md")),
+                markdown_summary(&req.clips),
+            )
+            .await?;
+            tokio::fs::rename(&partial, &output).await?;
+        }
+        Ok(())
     }
     .await;
 
-    let mut s = status.lock().await;
+    if !preview {
+        let _ = tokio::fs::remove_dir_all(&job_dir).await;
+    }
+    let mut status = status.lock().await;
     match result {
-        Ok(path) => {
-            tracing::info!("render completed");
-            s.state = JobState::Done;
-            s.progress = 1.0;
-            s.output_path = Some(path);
+        Ok(()) => {
+            status.state = JobState::Done;
+            status.output_path = (!preview).then_some(output);
         }
-        Err(e) => {
-            tracing::error!(error = %e, "render failed");
-            s.state = JobState::Failed;
-            s.error = Some(format!("{e:#}"));
+        Err(error) => {
+            if !preview {
+                let _ = tokio::fs::remove_file(&partial).await;
+            }
+            tracing::debug!(%error, "render stopped");
+            status.state = JobState::Failed;
+            status.error = Some(format!("{error:#}"));
         }
     }
 }
@@ -339,48 +355,96 @@ pub struct JobCreated {
     pub id: Uuid,
 }
 
-#[tracing::instrument(skip_all, fields(clip_count = req.clips.len(), duration_secs = req.duration_secs))]
 async fn start_render(
     State(state): State<AppState>,
     Json(req): Json<RenderRequest>,
 ) -> ApiResult<Json<JobCreated>> {
+    start_job(state, req, false).await
+}
+
+async fn start_preview(
+    State(state): State<AppState>,
+    Json(req): Json<RenderRequest>,
+) -> ApiResult<Json<JobCreated>> {
+    start_job(state, req, true).await
+}
+
+async fn start_job(
+    state: AppState,
+    req: RenderRequest,
+    preview: bool,
+) -> ApiResult<Json<JobCreated>> {
+    let output_dimension = |size| (16..=3840).contains(&size) && size % 2 == 0;
+    let http_url = |url: &str| {
+        reqwest::Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+    };
     if req.clips.len() < 2
         || !(1..=120).contains(&req.duration_secs)
-        || req.viewport_width == 0
-        || req.viewport_height == 0
-        || req.viewport_width > 3840
-        || req.viewport_height > 3840
-        || req.clips.iter().any(|c| {
-            c.width <= 0
-                || c.height <= 0
-                || !matches!(c.file_type.as_str(), "video" | "image")
-                || (c.file_type == "video" && c.end_ms <= c.start_ms)
+        || !output_dimension(req.viewport_width)
+        || !output_dimension(req.viewport_height)
+        || req.song.as_deref().is_some_and(|url| !http_url(url))
+        || req.clips.iter().any(|clip| {
+            clip.width <= 0
+                || clip.height <= 0
+                || !http_url(&clip.content_url)
+                || !matches!(clip.file_type.as_str(), "video" | "image")
+                || (clip.file_type == "video"
+                    && (clip.end_ms <= clip.start_ms || clip.end_ms >= u64::MAX / 1_000_000))
         })
     {
         return Err(crate::error::ApiError::BadRequest(
-            "invalid render settings or clip range".into(),
+            "Invalid render settings, media URL, or clip range".into(),
         ));
     }
-    let (id, status) = state.jobs.create().await;
-    tracing::info!(job_id = %id, "render queued");
+    let (id, status) = state.jobs.create(preview).await;
     let progress = Arc::new(AtomicU64::new(0));
-    {
-        let mut s = status.lock().await;
-        s.progress_us = progress.clone();
-        s.duration_secs = req.duration_secs;
-    }
-    let job_state = state.clone();
+    let cancel = {
+        let mut status = status.lock().await;
+        status.progress_us = progress.clone();
+        status.duration_secs = req.duration_secs;
+        status.cancel.clone()
+    };
     tokio::spawn(
         async move {
-            {
-                let mut s = status.lock().await;
-                s.state = JobState::Running;
+            let task = run_render(&state, req, status, id, progress, cancel.clone(), preview);
+            if !preview {
+                task.await;
+                return;
             }
-            run_render(job_state, req, status, id, progress).await;
+
+            let expiry = tokio::time::sleep(PREVIEW_TTL);
+            tokio::pin!(task, expiry);
+            tokio::select! {
+                () = &mut task => {
+                    tokio::select! {
+                        () = &mut expiry => {},
+                        () = cancel.cancelled() => {},
+                    }
+                },
+                () = &mut expiry => {
+                    cancel.cancel();
+                    task.await;
+                },
+            }
+            state.jobs.remove(id).await;
+            let _ = tokio::fs::remove_dir_all(state.work_dir.join(id.to_string())).await;
         }
-        .instrument(tracing::Span::current()),
+        .instrument(tracing::info_span!("render_job", %id, preview)),
     );
     Ok(Json(JobCreated { id }))
+}
+
+async fn cancel_preview(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> axum::http::StatusCode {
+    if let Some(status) = state.jobs.get(id).await {
+        let status = status.lock().await;
+        if status.preview {
+            status.cancel.cancel();
+        }
+    }
+    axum::http::StatusCode::NO_CONTENT
 }
 
 #[derive(Serialize)]
@@ -388,6 +452,7 @@ pub struct RenderStatus {
     pub state: String,
     pub progress: f32,
     pub output_path: Option<String>,
+    pub preview_url: Option<String>,
     pub error: Option<String>,
 }
 
@@ -400,7 +465,18 @@ async fn render_status(
         .get(id)
         .await
         .ok_or(crate::error::ApiError::NotFound("job not found".into()))?;
-    let s = job.lock().await;
+    let s = job.lock().await.clone();
+    let preview_url =
+        if s.preview && !s.cancel.is_cancelled() && !matches!(s.state, JobState::Failed) {
+            let path = state.work_dir.join(id.to_string()).join("index.m3u8");
+            tokio::fs::read_to_string(path)
+                .await
+                .ok()
+                .filter(|playlist| playlist.contains("#EXTINF:"))
+                .map(|_| format!("/api/preview/{id}/index.m3u8"))
+        } else {
+            None
+        };
     Ok(Json(RenderStatus {
         state: match s.state {
             JobState::Queued => "queued",
@@ -419,13 +495,55 @@ async fn render_status(
             .output_path
             .as_ref()
             .map(|p| p.to_string_lossy().into_owned()),
-        error: s.error.clone(),
+        preview_url,
+        error: s.error,
     }))
 }
 
 use axum::body::Body;
 use axum::http::{HeaderValue, header};
 use axum::response::IntoResponse;
+
+async fn preview_file(
+    State(state): State<AppState>,
+    Path((id, file)): Path<(Uuid, String)>,
+) -> ApiResult<impl IntoResponse> {
+    let missing = || crate::error::ApiError::NotFound("Preview media is unavailable".into());
+    let mime = if file == "index.m3u8" {
+        "application/vnd.apple.mpegurl"
+    } else if file
+        .strip_prefix("segment")
+        .and_then(|name| name.strip_suffix(".ts"))
+        .is_some_and(|index| !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        "video/mp2t"
+    } else {
+        return Err(missing());
+    };
+    let status = state.jobs.get(id).await.ok_or_else(missing)?;
+    {
+        let status = status.lock().await;
+        if !status.preview || status.cancel.is_cancelled() {
+            return Err(missing());
+        }
+    }
+    let file = tokio::fs::File::open(state.work_dir.join(id.to_string()).join(file))
+        .await
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                missing()
+            } else {
+                error.into()
+            }
+        })?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        Body::from_stream(tokio_util::io::ReaderStream::new(file)),
+    ))
+}
 
 async fn download_output(
     State(state): State<AppState>,

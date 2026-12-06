@@ -1,4 +1,4 @@
-import type { ClipCandidate, RenderRequest, RenderStatus } from './types';
+import type { ClipCandidate, CompilationRequest, RenderRequest, RenderStatus } from './types';
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -19,6 +19,11 @@ export const api = {
     req<ClipCandidate[]>('/api/pool', { method: 'POST', body: JSON.stringify(body) }),
   render: (body: RenderRequest) =>
     req<{ id: string }>('/api/render', { method: 'POST', body: JSON.stringify(body) }),
+  preview: (body: CompilationRequest) =>
+    req<{ id: string }>('/api/preview', { method: 'POST', body: JSON.stringify(body) }),
+  previewStatus: (id: string, signal: AbortSignal) =>
+    req<RenderStatus>(`/api/preview/${id}`, { signal }),
+  cancelPreview: (id: string) => fetch(`/api/preview/${id}`, { method: 'DELETE', keepalive: true }),
   status: (id: string) => req<RenderStatus>(`/api/render/${id}`),
   outputUrl: (id: string) => `/api/output/${id}`,
   summaryUrl: (id: string) => `/api/summary/${id}`

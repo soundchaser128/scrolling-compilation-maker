@@ -34,24 +34,28 @@ export interface ClipSelection {
   tags: string[];
 }
 
-export interface RenderRequest {
+export interface CompilationRequest {
   clips: ClipSelection[];
   viewport_width: number;
   viewport_height: number;
   duration_secs: number;
-  codec: Codec;
-  quality: Quality;
-  effort: Effort;
-  gpu: boolean;
   easing: Easing;
   text: 'performers' | 'tags' | null;
   crop: string | null;
   song: string | null;
 }
 
+export interface RenderRequest extends CompilationRequest {
+  codec: Codec;
+  quality: Quality;
+  effort: Effort;
+  gpu: boolean;
+}
+
 export interface RenderStatus {
   state: 'queued' | 'running' | 'done' | 'failed';
   progress: number;
+  preview_url?: string | null;
   output_path: string | null;
   error: string | null;
 }
