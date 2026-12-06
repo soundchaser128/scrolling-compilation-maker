@@ -3,7 +3,8 @@
   import { api } from '#lib/api.js';
   import type { CompilationRequest } from '#lib/types.js';
 
-  let { request, disabled }: { request: CompilationRequest; disabled: boolean } = $props();
+  let { request, issue }: { request: CompilationRequest; issue: string | null } = $props();
+  let aspect = $derived(request.viewport_width / request.viewport_height);
   let job = $state<string | null>(null);
   let url = $state<string | null>(null);
   let pending = $state(false);
@@ -112,35 +113,50 @@
   }
 </script>
 
-<section class="mt-4 border-t border-base-300 pt-4" aria-labelledby="preview-title">
-  <div class="gap-4 sm:flex sm:items-center sm:justify-between">
-    <h3 id="preview-title" class="mb-3 text-lg font-bold sm:mb-0">Compilation preview</h3>
+<section aria-labelledby="preview-title">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <h2 id="preview-title" class="text-sm font-bold">Compilation preview</h2>
     <div class="flex flex-wrap gap-2">
       {#if job || pending}
-        <button class="btn btn-ghost btn-sm" onclick={discard}>Close preview</button>
+        <button class="btn btn-ghost btn-sm" onclick={discard}
+          >{pending ? 'Cancel' : 'Close preview'}</button
+        >
       {/if}
-      <button class="btn btn-sm" onclick={start} disabled={disabled || pending}>
-        {url || error ? 'Generate new preview' : 'Generate preview'}
+      <button class="btn btn-sm" onclick={start} disabled={issue !== null || pending}>
+        {url || error ? 'Regenerate preview' : 'Generate preview'}
       </button>
     </div>
   </div>
-  {#if pending}
-    <p class="mt-4 flex items-center gap-2 text-sm" role="status">
-      <span class="loading loading-sm loading-spinner" aria-hidden="true"></span>
-      Preparing preview…
-    </p>
-  {/if}
-  {#if error}<p class="mt-4 alert alert-error" role="alert">{error}</p>{/if}
-  {#if url}
-    <div class="mt-4 rounded-box bg-neutral p-2">
-      <video
-        {@attach playPreview(url)}
-        controls
-        playsinline
-        aria-label="Compilation preview"
-        onerror={() => (error = 'Could not play this preview.')}
-        class="mx-auto block max-h-[60vh] w-full rounded-field"
-      ></video>
+  <div class="grid min-h-64 place-items-center bg-neutral p-3 sm:min-h-96 sm:p-5">
+    <div
+      class="relative w-full overflow-hidden rounded-field bg-black text-white"
+      style:aspect-ratio={aspect}
+      style:max-width={`min(${aspect * 56}vh, ${aspect * 36}rem)`}
+    >
+      {#if url}
+        <video
+          {@attach playPreview(url)}
+          controls
+          playsinline
+          aria-label="Compilation preview"
+          onerror={() => (error = 'Could not play this preview.')}
+          class="absolute inset-0 h-full w-full object-contain"
+        ></video>
+      {/if}
     </div>
-  {/if}
+  </div>
+  <div class="min-h-12 px-4 py-3 text-sm text-base-content/75" role="status">
+    {#if pending}
+      <span class="loading loading-sm loading-spinner align-middle" aria-hidden="true"></span>
+      Preparing preview…
+    {:else if error}
+      <span class="text-error">{error}</span>
+    {:else if issue}
+      {issue}
+    {:else if !url}
+      Generate a preview to watch the current clip order, timing, and output settings.
+    {:else}
+      Preview of the current edit.
+    {/if}
+  </div>
 </section>

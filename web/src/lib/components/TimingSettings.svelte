@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { workflow, saveWorkflow } from '#lib/workflow.svelte.js';
+  import { workflow, saveWorkflow, selectedClips } from '#lib/workflow.svelte.js';
   import { clipWidth } from '#lib/timing.js';
 
-  let chosen = $derived((workflow.clips ?? []).filter((c) => workflow.selected.includes(c.id)));
+  let chosen = $derived(selectedClips());
   let distance = $derived(
     chosen.reduce((sum, clip) => sum + clipWidth(clip, workflow.timing), 0) -
       workflow.timing.viewport_width
@@ -22,8 +22,8 @@
   }
 </script>
 
-<div class="mb-6 rounded-box border border-base-300 bg-base-100 p-5">
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+<div>
+  <div class="grid gap-4 sm:grid-cols-2">
     <label class="field"
       ><span>Compilation duration (seconds)</span>
       <input
@@ -59,9 +59,10 @@
     </label>
   </div>
   <p class="mt-3 text-sm text-base-content/70">
-    {chosen.length} selected · {distance > 0 && workflow.timing.duration_secs > 0
-      ? `${(distance / workflow.timing.duration_secs).toFixed(0)} px/s average scroll speed`
-      : 'Select enough clips to fill more than the output width.'}
-    Screen time includes partial entrance and exit. Unselected clips show an estimate if added.
+    {#if distance > 0 && workflow.timing.duration_secs > 0}
+      {(distance / workflow.timing.duration_secs).toFixed(0)} px/s average scroll speed
+    {:else if distance <= 0}
+      The clips must be wider than the output frame for the compilation to scroll.
+    {/if}
   </p>
 </div>

@@ -1,31 +1,55 @@
 <script lang="ts">
   import '../app.css';
   import { page } from '$app/state';
+  import { resolve } from '$app/paths';
+
   let { children } = $props();
-  let step = $derived(page.route.id === '/clips' ? 2 : page.route.id === '/render' ? 3 : 1);
+  let step = $derived(page.route.id === '/edit' ? 2 : page.route.id === '/render' ? 3 : 1);
+  let title = $derived(
+    page.route.id === '/'
+      ? 'Find clips'
+      : step === 1
+        ? 'Pick clips'
+        : step === 2
+          ? 'Edit compilation'
+          : 'Render compilation'
+  );
+  const stages = [
+    { label: 'Pick clips', route: '/clips' },
+    { label: 'Edit', route: '/edit' },
+    { label: 'Render', route: '/render' }
+  ] as const;
 </script>
 
-<svelte:head><title>Studio — Scrolling Compilation Maker</title></svelte:head>
+<svelte:head><title>{title} — Scrolling Compilation Maker</title></svelte:head>
 <div class="min-h-screen bg-base-200 text-base-content">
-  <main class="mx-auto flex max-w-7xl flex-col px-6 py-10 lg:px-10 lg:py-14">
-    <div class="mb-10 flex flex-col justify-between gap-7 md:flex-row md:items-end">
-      <div>
-        <h1 class="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
-          {step === 1 ? 'Find clips' : step === 2 ? 'Pick clips' : 'Build compilation'}
-        </h1>
-      </div>
-      <div class="stage-count">
-        <span>0{step}</span><span class="text-base-content/30"> / 03</span>
-      </div>
-    </div>
-    <ul
-      class="steps mb-10 w-full max-w-2xl self-center text-xs font-semibold sm:text-sm"
-      aria-label="Workflow progress"
+  <header class="border-b border-base-300 bg-base-100">
+    <div
+      class="mx-auto flex max-w-[96rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2 sm:px-8"
     >
-      <li class="step step-neutral">Discover</li>
-      <li class={['step', { 'step-neutral': step >= 2 }]}>Select clips</li>
-      <li class={['step', { 'step-neutral': step >= 3 }]}>Render</li>
-    </ul>
+      <p class="text-sm font-bold">Scrolling Compilation Maker</p>
+      <nav aria-label="Workflow" class="w-full sm:w-auto">
+        <ol class="steps w-full text-xs font-semibold sm:w-80 sm:text-sm">
+          {#each stages as stage, index (stage.route)}
+            <li
+              class={['step', { 'step-neutral': step >= index + 1 }]}
+              aria-current={step === index + 1 ? 'step' : undefined}
+            >
+              {#if step > index + 1}
+                <a class="underline-offset-4 hover:underline" href={resolve(stage.route)}
+                  >{stage.label}</a
+                >
+              {:else}
+                {stage.label}
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      </nav>
+    </div>
+  </header>
+  <main class="mx-auto max-w-[96rem] px-4 py-5 sm:px-8 sm:py-7">
+    <h1 class="mb-5 text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
     {@render children()}
   </main>
 </div>
