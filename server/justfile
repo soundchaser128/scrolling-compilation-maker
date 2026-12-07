@@ -17,6 +17,5 @@ test:
 build:
     cargo build --release
 
-[working-directory: '..']
 run:
-    cargo run --manifest-path server/Cargo.toml
+    cargo run --release

@@ -17,7 +17,9 @@ use crate::api::state::AppState;
 use crate::error::ApiResult;
 use crate::jobs::{JobState, JobStatus};
 use crate::render::{self, ExportEncoding, RenderMode, RenderParams, Text};
-use crate::types::{AspectRatio, ClipInfo, Codec, Effort, FileType, Quality, ScrollEasing};
+use crate::types::{
+    AspectRatio, ClipInfo, Codec, Effort, FileType, Quality, ScrollEasing, TextOverlay,
+};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -129,12 +131,15 @@ pub async fn run_render(
                     end_ms: sel.end_ms,
                     overlay: req
                         .text
-                        .map(|text| match text {
-                            Text::Performers => sel.performers.join(", "),
-                            Text::Tags => sel.tags.join(", "),
-                            Text::Index => (idx + 1).to_string(),
+                        .map(|text| {
+                            let (text, font_size) = match text {
+                                Text::Performers => (sel.performers.join(", "), 24),
+                                Text::Tags => (sel.tags.join(", "), 24),
+                                Text::Index => ((idx + 1).to_string(), 48),
+                            };
+                            TextOverlay { text, font_size }
                         })
-                        .filter(|text| !text.is_empty()),
+                        .filter(|overlay| !overlay.text.is_empty()),
                     is_image: sel.file_type == FileType::Image,
                 })
             })

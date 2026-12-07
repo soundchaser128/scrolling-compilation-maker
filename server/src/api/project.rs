@@ -126,10 +126,11 @@ pub async fn render_project(
 pub async fn preview_project(
     Path(id): Path<Uuid>,
     State(state): State<AppState>,
-    Json(request): Json<RenderRequest>,
+    Json(mut request): Json<RenderRequest>,
 ) -> ApiResult<impl IntoResponse> {
     load_project(&state, id).await?;
     render::validate_request(&request)?;
+    request.text = Some(Text::Index);
 
     let job_id = Uuid::new_v4();
     render::start_job(state, request, job_id, None).await;

@@ -65,7 +65,7 @@ export interface CompilationRequest {
   viewportHeight: number;
   durationSecs: number;
   easing: Easing;
-  text: "performers" | "tags" | null;
+  text: "performers" | "tags" | "index" | null;
   crop: string | null;
   song: string | null;
 }

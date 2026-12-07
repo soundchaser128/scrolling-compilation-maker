@@ -139,13 +139,18 @@ pub fn extension_for_mime(mime: &str) -> &'static str {
     }
 }
 
+pub struct TextOverlay {
+    pub text: String,
+    pub font_size: u32,
+}
+
 pub struct ClipInfo {
     pub uri: String,
     pub scaled_width: u32,
     pub output_width: u32,
     pub start_ms: u64,
     pub end_ms: u64,
-    pub overlay: Option<String>,
+    pub overlay: Option<TextOverlay>,
     pub is_image: bool,
 }
 

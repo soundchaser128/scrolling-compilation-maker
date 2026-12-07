@@ -14,6 +14,7 @@
   let revision = 0;
   let controller: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout>;
+  let videoElement = $state<HTMLVideoElement>();
 
   function discard() {
     revision += 1;
@@ -62,6 +63,7 @@
       if (status.previewUrl) {
         url = status.previewUrl;
         pending = false;
+        videoElement?.play().catch(() => undefined);
       }
       if (status.state !== "done") timer = setTimeout(() => void poll(id, signal), 500);
       else if (!status.previewUrl) {
@@ -137,6 +139,7 @@
     >
       {#if url}
         <video
+          bind:this={videoElement}
           {@attach playPreview(url)}
           controls
           playsinline

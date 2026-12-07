@@ -7,7 +7,7 @@ use gstreamer_app::AppSink;
 use tokio_util::sync::CancellationToken;
 
 use super::{ActiveElement, check_bus, element};
-use crate::types::ClipInfo;
+use crate::types::{ClipInfo, TextOverlay};
 
 pub const AUDIO_RATE: u32 = 48_000;
 pub const AUDIO_FRAME_BYTES: usize = 8;
@@ -19,7 +19,7 @@ struct Decoder {
 }
 
 impl Decoder {
-    fn new(uri: &str, media: &str, chain: &str, overlay: Option<&str>) -> Result<Self> {
+    fn new(uri: &str, media: &str, chain: &str, overlay: Option<&TextOverlay>) -> Result<Self> {
         let bin = gst::parse::bin_from_description(chain, false)?;
         // textoverlay also has an unlinked subtitle pad. Ghost the media
         // input explicitly so the decoder sees a raw video sink.
@@ -32,10 +32,13 @@ impl Decoder {
                 .name("sink")
                 .build(),
         )?;
-        if let Some(text) = overlay {
-            bin.by_name("overlay")
-                .ok_or_eyre("Text overlay is unavailable")?
-                .set_property("text", text);
+        if let Some(overlay) = overlay {
+            let element = bin
+                .by_name("overlay")
+                .ok_or_eyre("Text overlay is unavailable")?;
+            element.set_property("text", overlay.text.as_str());
+            element.set_property("auto-resize", false);
+            element.set_property("font-desc", format!("Sans {}", overlay.font_size));
         }
         let sink = bin
             .by_name("samples")
@@ -107,7 +110,7 @@ impl VideoDecoder {
     pub fn new(clip: &ClipInfo, height: u32, cancel: &CancellationToken) -> Result<Self> {
         let crop = clip.scaled_width - clip.output_width;
         let overlay = if clip.overlay.is_some() {
-            "textoverlay name=overlay halignment=center valignment=bottom ypad=20              font-desc=\"Sans 18\" draw-outline=true draw-shadow=false !"
+            "textoverlay name=overlay halignment=center valignment=bottom ypad=20 draw-outline=true draw-shadow=false !"
         } else {
             ""
         };
@@ -117,7 +120,7 @@ impl VideoDecoder {
             crop / 2,
             crop - crop / 2
         );
-        let decoder = Decoder::new(&clip.uri, "video", &chain, clip.overlay.as_deref())?;
+        let decoder = Decoder::new(&clip.uri, "video", &chain, clip.overlay.as_ref())?;
         decoder.set_state(gst::State::Paused)?;
         let first = decoder
             .pull(true, cancel)?

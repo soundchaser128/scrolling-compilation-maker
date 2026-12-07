@@ -336,7 +336,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::types::{Codec, Effort, Quality};
+    use crate::types::{Codec, Effort, Quality, TextOverlay};
 
     fn fixture(description: &str, path: &Path) {
         let pipeline = gst::parse::launch(description).unwrap();
@@ -363,6 +363,45 @@ mod tests {
 
     fn uri(path: &Path) -> String {
         gst::glib::filename_to_uri(path, None).unwrap().to_string()
+    }
+
+    #[test]
+    fn fixed_size_overlay_has_the_same_text_height_across_clip_widths() {
+        gst::init().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let image = directory.path().join("black.png");
+        fixture(
+            "videotestsrc num-buffers=1 pattern=black ! video/x-raw,width=320,height=180 ! pngenc ! filesink name=output",
+            &image,
+        );
+
+        let text_height = |width| {
+            let clip = ClipInfo {
+                uri: uri(&image),
+                scaled_width: width,
+                output_width: width,
+                start_ms: 0,
+                end_ms: 0,
+                overlay: Some(TextOverlay {
+                    text: "2".to_string(),
+                    font_size: 36,
+                }),
+                is_image: true,
+            };
+            let cancel = CancellationToken::new();
+            let mut decoder = VideoDecoder::new(&clip, 180, &cancel).unwrap();
+            let frame = decoder.frame(0, &cancel).unwrap();
+            let pixels = frame.map_readable().unwrap();
+            pixels
+                .as_slice()
+                .chunks_exact(width as usize * 4)
+                .filter(|row| row.chunks_exact(4).any(|pixel| pixel[0] > 128))
+                .count()
+        };
+
+        let narrow_height = text_height(320);
+        assert!(narrow_height > 0);
+        assert_eq!(narrow_height, text_height(960));
     }
 
     #[test]
@@ -394,7 +433,10 @@ mod tests {
                     output_width: 112,
                     start_ms: 200,
                     end_ms: 600,
-                    overlay: Some("Clip".to_string()),
+                    overlay: Some(TextOverlay {
+                        text: "Clip".to_string(),
+                        font_size: 18,
+                    }),
                     is_image: false,
                 },
                 ClipInfo {
@@ -403,7 +445,10 @@ mod tests {
                     output_width: 128,
                     start_ms: 0,
                     end_ms: 0,
-                    overlay: None,
+                    overlay: Some(TextOverlay {
+                        text: "2".to_string(),
+                        font_size: 36,
+                    }),
                     is_image: true,
                 },
             ]
