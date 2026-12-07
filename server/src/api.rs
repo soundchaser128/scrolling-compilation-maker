@@ -221,20 +221,28 @@ pub struct RenderRequest {
     pub clips: Vec<ClipSelection>,
     #[serde(default = "default_viewport_w")]
     pub viewport_width: u32,
+
     #[serde(default = "default_viewport_h")]
     pub viewport_height: u32,
+
     #[serde(default = "default_60")]
     pub duration_secs: u32,
+
     #[serde(default)]
     pub codec: Codec,
+
     #[serde(default)]
     pub quality: Quality,
+
     #[serde(default)]
     pub effort: Effort,
+
     #[serde(default)]
     pub gpu: bool,
+
     #[serde(default)]
     pub easing: ScrollEasing,
+
     #[serde(default)]
     pub text: Option<Text>,
     pub crop: Option<String>,

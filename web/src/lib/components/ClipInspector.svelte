@@ -135,7 +135,7 @@
         class="input input-sm w-full"
         type="number"
         min="0"
-        max={Math.max(0, clip.duration_ms - 1) / 1000}
+        max={Math.max(0, clip.durationMs - 1) / 1000}
         step="0.001"
         value={startMs / 1000}
         onchange={changeStart}

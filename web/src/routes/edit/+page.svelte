@@ -133,7 +133,6 @@
       </div>
       <ol class="flex gap-2 overflow-x-auto p-4" aria-label="Clips in playback order">
         {#each chosen as clip, index (clip.id)}
-          {@const time = visibility[clip.id]}
           <li
             class={[
               "rounded-field w-44 shrink-0",
@@ -161,11 +160,6 @@
               <span class="w-full truncate" title={clip.title || undefined}
                 >{clip.title || "Untitled clip"}</span
               >
-              {#if time}
-                <span class="text-xs font-normal tabular-nums"
-                  >{time.enter.toFixed(1)}–{time.exit.toFixed(1)}s on screen</span
-                >
-              {/if}
             </button>
           </li>
         {/each}

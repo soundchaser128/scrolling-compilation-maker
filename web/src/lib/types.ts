@@ -7,7 +7,7 @@ export interface ClipCandidate {
   mimeType: string;
   width: number;
   height: number;
-  duration_ms: number;
+  durationMs: number;
   tags: string[];
   performers: string[];
   popularity: number;

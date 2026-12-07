@@ -81,12 +81,12 @@ export function excerptRange(
   start: number,
   visibility?: Visibility,
 ): [number, number] {
-  const safeStart = Math.max(0, Math.min(Math.round(start), Math.max(0, clip.duration_ms - 1)));
+  const safeStart = Math.max(0, Math.min(Math.round(start), Math.max(0, clip.durationMs - 1)));
   return [
     safeStart,
     Math.min(
-      clip.duration_ms,
-      safeStart + Math.max(1, Math.ceil((visibility?.duration ?? clip.duration_ms / 1000) * 1000)),
+      clip.durationMs,
+      safeStart + Math.max(1, Math.ceil((visibility?.duration ?? clip.durationMs / 1000) * 1000)),
     ),
   ];
 }
