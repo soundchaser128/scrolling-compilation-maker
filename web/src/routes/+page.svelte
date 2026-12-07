@@ -52,6 +52,13 @@
     workflow.jobId = null;
     saveWorkflow();
   }
+
+  function onResetSelected() {
+    workflow.selected = [];
+    workflow.retainedClips = [];
+    workflow.jobId = null;
+    saveWorkflow();
+  }
 </script>
 
 <FilterForm initial={workflow.search} {loading} onSearch={search} />
@@ -104,6 +111,9 @@
     </nav>
   {/if}
   <div class="flex flex-wrap items-center gap-2">
+    {#if chosen.length > 0}
+      <button type="button" class="btn btn-sm" onclick={onResetSelected}>Reset selection</button>
+    {/if}
     <button
       type="button"
       class="btn btn-sm"

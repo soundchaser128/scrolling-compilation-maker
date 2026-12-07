@@ -1,12 +1,6 @@
 import { SvelteMap } from "svelte/reactivity";
 import type { ClipCandidate, ClipPagination, ClipSearch, CompilationRequest } from "#lib/types.js";
-import {
-  clipWidth,
-  defaultTiming,
-  estimateVisibility,
-  excerptRange,
-  type TimingSettings,
-} from "./timing.js";
+import { clampClipStart, clipWidth, defaultTiming, type TimingSettings } from "./timing.js";
 
 interface WorkflowData {
   clips: ClipCandidate[] | null;
@@ -14,7 +8,7 @@ interface WorkflowData {
   search: ClipSearch | null;
   clipPagination: ClipPagination | null;
   selected: string[];
-  ranges: Record<string, [number, number]>;
+  starts: Record<string, number>;
   jobId: string | null;
   timing: TimingSettings;
   overlay: "none" | "performers" | "tags";
@@ -27,7 +21,7 @@ const empty = (): WorkflowData => ({
   search: null,
   clipPagination: null,
   selected: [],
-  ranges: {},
+  starts: {},
   jobId: null,
   timing: { ...defaultTiming },
   overlay: "none",
@@ -38,8 +32,18 @@ function restore(): WorkflowData {
   try {
     const saved = sessionStorage.getItem("workflow");
     if (!saved) return empty();
-    const { version, ...data } = JSON.parse(saved) as Partial<WorkflowData> & { version?: number };
-    const restored = { ...empty(), ...data, timing: { ...defaultTiming, ...data.timing } };
+    const { version, ranges, ...data } = JSON.parse(saved) as Partial<WorkflowData> & {
+      version?: number;
+      ranges?: Record<string, [number, number]>;
+    };
+    const restored = {
+      ...empty(),
+      ...data,
+      starts:
+        data.starts ??
+        Object.fromEntries(Object.entries(ranges ?? {}).map(([id, [start]]) => [id, start])),
+      timing: { ...defaultTiming, ...data.timing },
+    };
     if (version === undefined) {
       // Earlier versions rendered in result order, regardless of the order clips were picked.
       const selected = new Set(restored.selected);
@@ -87,9 +91,8 @@ export function compilationIssue(clips: ClipCandidate[], timing: TimingSettings)
 }
 
 export function compilationRequest(): CompilationRequest {
-  const { timing, song, overlay, ranges } = workflow;
+  const { timing, song, overlay, starts } = workflow;
   const chosen = selectedClips();
-  const visibility = estimateVisibility(chosen, timing);
 
   return {
     ...timing,
@@ -97,7 +100,6 @@ export function compilationRequest(): CompilationRequest {
     song: song.trim() || null,
     text: overlay === "none" ? null : overlay,
     clips: chosen.map((clip) => {
-      const [startMs, endMs] = excerptRange(clip, ranges[clip.id]?.[0] ?? 0, visibility[clip.id]);
       const {
         id,
         contentUrl,
@@ -119,8 +121,8 @@ export function compilationRequest(): CompilationRequest {
         mimeType,
         width,
         height,
-        startMs,
-        endMs,
+        startMs: clampClipStart(clip, starts[id] ?? 0),
+        endMs: clip.durationMs,
         performers,
         tags,
       };

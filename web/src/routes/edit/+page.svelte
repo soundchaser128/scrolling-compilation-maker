@@ -6,7 +6,6 @@
   import CompilationOptions from "#lib/components/CompilationOptions.svelte";
   import CompilationPreview from "#lib/components/CompilationPreview.svelte";
   import TimingSettings from "#lib/components/TimingSettings.svelte";
-  import { estimateVisibility, excerptRange } from "#lib/timing.js";
   import {
     compilationIssue,
     compilationRequest,
@@ -16,7 +15,6 @@
   } from "#lib/workflow.svelte.js";
 
   let chosen = $derived(selectedClips());
-  let visibility = $derived(estimateVisibility(chosen, workflow.timing));
   let issue = $derived(compilationIssue(chosen, workflow.timing));
   let request = $derived(compilationRequest());
   let activeId = $state<string>();
@@ -53,9 +51,8 @@
   }
 
   function setStart(id: string, start: number) {
-    const clip = chosen.find((item) => item.id === id);
-    if (!clip || start === (workflow.ranges[id]?.[0] ?? 0)) return;
-    workflow.ranges[id] = excerptRange(clip, start, visibility[id]);
+    if (start === (workflow.starts[id] ?? 0)) return;
+    workflow.starts[id] = start;
     workflow.jobId = null;
     saveWorkflow();
   }
@@ -172,8 +169,7 @@
       {#key active.id}
         <ClipInspector
           clip={active}
-          start={workflow.ranges[active.id]?.[0] ?? 0}
-          visibility={visibility[active.id]}
+          start={workflow.starts[active.id] ?? 0}
           onStart={(start) => setStart(active.id, start)}
         />
       {/key}

@@ -58,11 +58,9 @@
       </select>
     </label>
   </div>
-  <p class="text-base-content/70 mt-3 text-sm">
-    {#if distance > 0 && workflow.timing.durationSecs > 0}
-      {(distance / workflow.timing.durationSecs).toFixed(0)} px/s average scroll speed
-    {:else if distance <= 0}
+  {#if distance <= 0}
+    <p class="text-base-content/70 mt-3 text-sm">
       The clips must be wider than the output frame for the compilation to scroll.
-    {/if}
-  </p>
+    </p>
+  {/if}
 </div>
