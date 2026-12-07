@@ -1,29 +1,29 @@
 <script lang="ts">
-  import '../app.css';
-  import { page } from '$app/state';
-  import { resolve } from '$app/paths';
+  import "../app.css";
+  import { page } from "$app/state";
+  import { resolve } from "$app/paths";
 
   let { children } = $props();
-  let step = $derived(page.route.id === '/edit' ? 2 : page.route.id === '/render' ? 3 : 1);
+  let step = $derived(page.route.id === "/edit" ? 2 : page.route.id === "/render" ? 3 : 1);
   let title = $derived(
-    page.route.id === '/'
-      ? 'Find clips'
+    page.route.id === "/"
+      ? "Find clips"
       : step === 1
-        ? 'Pick clips'
+        ? "Pick clips"
         : step === 2
-          ? 'Edit compilation'
-          : 'Render compilation'
+          ? "Edit compilation"
+          : "Render compilation",
   );
   const stages = [
-    { label: 'Pick clips', route: '/clips' },
-    { label: 'Edit', route: '/edit' },
-    { label: 'Render', route: '/render' }
+    { label: "Pick clips", route: "/clips" },
+    { label: "Edit", route: "/edit" },
+    { label: "Render", route: "/render" },
   ] as const;
 </script>
 
 <svelte:head><title>{title} — Scrolling Compilation Maker</title></svelte:head>
-<div class="min-h-screen bg-base-200 text-base-content">
-  <header class="border-b border-base-300 bg-base-100">
+<div class="bg-base-200 text-base-content min-h-screen">
+  <header class="border-base-300 bg-base-100 border-b">
     <div
       class="mx-auto flex max-w-[96rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2 sm:px-8"
     >
@@ -32,8 +32,8 @@
         <ol class="steps w-full text-xs font-semibold sm:w-80 sm:text-sm">
           {#each stages as stage, index (stage.route)}
             <li
-              class={['step', { 'step-neutral': step >= index + 1 }]}
-              aria-current={step === index + 1 ? 'step' : undefined}
+              class={["step", { "step-neutral": step >= index + 1 }]}
+              aria-current={step === index + 1 ? "step" : undefined}
             >
               {#if step > index + 1}
                 <a class="underline-offset-4 hover:underline" href={resolve(stage.route)}

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import { api } from '#lib/api.js';
-  import FilterForm from '#lib/components/FilterForm.svelte';
-  import { workflow, saveWorkflow } from '#lib/workflow.svelte.js';
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { api } from "#lib/api.js";
+  import FilterForm from "#lib/components/FilterForm.svelte";
+  import { workflow, saveWorkflow } from "#lib/workflow.svelte.js";
 
   let loading = $state(false);
   let error = $state<string | null>(null);
@@ -17,7 +17,7 @@
       workflow.ranges = {};
       workflow.jobId = null;
       saveWorkflow();
-      await goto(resolve('/clips'));
+      await goto(resolve("/clips"));
     } catch (e) {
       error = String(e);
     } finally {
@@ -27,7 +27,7 @@
 </script>
 
 {#if error}
-  <div class="mb-6 alert alert-error" role="alert">{error}</div>
+  <div class="alert alert-error mb-6" role="alert">{error}</div>
 {/if}
 
 <div class="mb-6 h-5 text-sm" role="status">

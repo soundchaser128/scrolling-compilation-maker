@@ -1,16 +1,16 @@
 <script lang="ts">
-  import type { Codec, Effort, Quality, RenderRequest } from '#lib/types.js';
+  import type { Codec, Effort, Quality, RenderRequest } from "#lib/types.js";
 
   import {
     compilationIssue,
     compilationRequest,
     selectedClips,
-    workflow
-  } from '#lib/workflow.svelte.js';
+    workflow,
+  } from "#lib/workflow.svelte.js";
 
-  let codec = $state<Codec>('x264');
-  let quality = $state<Quality>('medium');
-  let effort = $state<Effort>('medium');
+  let codec = $state<Codec>("x264");
+  let quality = $state<Quality>("medium");
+  let effort = $state<Effort>("medium");
   let gpu = $state(false);
   let { onRender, loading }: { onRender: (request: RenderRequest) => void; loading: boolean } =
     $props();
@@ -24,15 +24,15 @@
   let {
     viewport_width: width,
     viewport_height: height,
-    duration_secs: duration
+    duration_secs: duration,
   } = $derived(workflow.timing);
 </script>
 
-<section class="card bg-base-100 shadow-sm card-border">
+<section class="card bg-base-100 card-border shadow-sm">
   <div class="card-body p-6 sm:p-8">
     <h2 class="text-xl font-bold">Encoding settings</h2>
-    <p class="mb-4 text-sm text-base-content/75 tabular-nums">
-      {chosen.length} clips · {width} × {height} · {duration ?? '–'}s
+    <p class="text-base-content/75 mb-4 text-sm tabular-nums">
+      {chosen.length} clips · {width} × {height} · {duration ?? "–"}s
     </p>
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       <label class="field"
@@ -56,14 +56,14 @@
           ></select
         ></label
       >
-      <label class="flex items-center gap-3 self-end rounded-box border border-base-300 p-3"
+      <label class="rounded-box border-base-300 flex items-center gap-3 self-end border p-3"
         ><input class="checkbox" type="checkbox" bind:checked={gpu} /><span
           class="text-sm font-bold">GPU encoding</span
         ></label
       >
     </div>
-    <div class="mt-6 border-t border-base-300 pt-6">
-      {#if issue}<p class="mb-3 text-sm text-base-content/75">{issue}</p>{/if}
+    <div class="border-base-300 mt-6 border-t pt-6">
+      {#if issue}<p class="text-base-content/75 mb-3 text-sm">{issue}</p>{/if}
       <button class="btn btn-neutral" onclick={submit} disabled={issue !== null || loading}>
         Render compilation
       </button>

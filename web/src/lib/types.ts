@@ -3,7 +3,7 @@ export interface ClipCandidate {
   content_url: string;
   title: string | null;
   alexandria_url: string;
-  file_type: 'video' | 'image';
+  file_type: "video" | "image";
   mime_type: string;
   width: number;
   height: number;
@@ -13,18 +13,18 @@ export interface ClipCandidate {
   popularity: number;
 }
 
-export type Orientation = 'portrait' | 'landscape' | 'square' | 'any';
-export type Codec = 'x264' | 'hevc' | 'av1';
-export type Quality = 'low' | 'medium' | 'high' | 'veryhigh';
-export type Effort = 'low' | 'medium' | 'high';
-export type Easing = 'linear' | 'ease';
+export type Orientation = "portrait" | "landscape" | "square" | "any";
+export type Codec = "x264" | "hevc" | "av1";
+export type Quality = "low" | "medium" | "high" | "veryhigh";
+export type Effort = "low" | "medium" | "high";
+export type Easing = "linear" | "ease";
 
 export interface ClipSelection {
   id: string;
   content_url: string;
   title: string | null;
   alexandria_url: string;
-  file_type: 'video' | 'image';
+  file_type: "video" | "image";
   mime_type: string;
   width: number;
   height: number;
@@ -40,7 +40,7 @@ export interface CompilationRequest {
   viewport_height: number;
   duration_secs: number;
   easing: Easing;
-  text: 'performers' | 'tags' | null;
+  text: "performers" | "tags" | null;
   crop: string | null;
   song: string | null;
 }
@@ -53,7 +53,7 @@ export interface RenderRequest extends CompilationRequest {
 }
 
 export interface RenderStatus {
-  state: 'queued' | 'running' | 'done' | 'failed';
+  state: "queued" | "running" | "done" | "failed";
   progress: number;
   preview_url?: string | null;
   output_path: string | null;

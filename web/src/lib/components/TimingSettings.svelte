@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { workflow, saveWorkflow, selectedClips } from '#lib/workflow.svelte.js';
-  import { clipWidth } from '#lib/timing.js';
+  import { workflow, saveWorkflow, selectedClips } from "#lib/workflow.svelte.js";
+  import { clipWidth } from "#lib/timing.js";
 
   let chosen = $derived(selectedClips());
   let distance = $derived(
     chosen.reduce((sum, clip) => sum + clipWidth(clip, workflow.timing), 0) -
-      workflow.timing.viewport_width
+      workflow.timing.viewport_width,
   );
   let aspect = $derived(`${workflow.timing.viewport_width}:${workflow.timing.viewport_height}`);
 
@@ -15,7 +15,7 @@
   }
 
   function setAspect(event: Event) {
-    const [width, height] = (event.currentTarget as HTMLSelectElement).value.split(':').map(Number);
+    const [width, height] = (event.currentTarget as HTMLSelectElement).value.split(":").map(Number);
     workflow.timing.viewport_width = width;
     workflow.timing.viewport_height = height;
     changed();
@@ -58,7 +58,7 @@
       </select>
     </label>
   </div>
-  <p class="mt-3 text-sm text-base-content/70">
+  <p class="text-base-content/70 mt-3 text-sm">
     {#if distance > 0 && workflow.timing.duration_secs > 0}
       {(distance / workflow.timing.duration_secs).toFixed(0)} px/s average scroll speed
     {:else if distance <= 0}

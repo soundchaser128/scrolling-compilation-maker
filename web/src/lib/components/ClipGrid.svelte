@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { ClipCandidate } from '#lib/types.js';
-  import ClipCard from './ClipCard.svelte';
+  import type { ClipCandidate } from "#lib/types.js";
+  import ClipCard from "./ClipCard.svelte";
 
   let {
     clips,
     selected,
-    toggle
+    toggle,
   }: {
     clips: ClipCandidate[];
     selected: Set<string>;

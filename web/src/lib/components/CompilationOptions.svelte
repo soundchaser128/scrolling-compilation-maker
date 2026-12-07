@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { saveWorkflow, workflow } from '#lib/workflow.svelte.js';
+  import { saveWorkflow, workflow } from "#lib/workflow.svelte.js";
 
   function changed() {
     workflow.jobId = null;

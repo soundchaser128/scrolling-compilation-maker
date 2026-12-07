@@ -1,4 +1,4 @@
-import type { ClipCandidate, Easing } from './types.js';
+import type { ClipCandidate, Easing } from "./types.js";
 
 export interface TimingSettings {
   duration_secs: number;
@@ -12,8 +12,8 @@ export const defaultTiming: TimingSettings = {
   duration_secs: 60,
   viewport_width: 1080,
   viewport_height: 1920,
-  easing: 'linear',
-  crop: ''
+  easing: "linear",
+  crop: "",
 };
 
 export interface Visibility {
@@ -39,12 +39,12 @@ export function clipWidth(clip: ClipCandidate, settings: TimingSettings): number
 }
 
 export function scrollProgress(time: number, easing: Easing): number {
-  return easing === 'linear' ? time : 0.3 * time + 0.7 * time * time * (3 - 2 * time);
+  return easing === "linear" ? time : 0.3 * time + 0.7 * time * time * (3 - 2 * time);
 }
 
 export function timeAtOffset(fraction: number, easing: Easing): number {
   const target = Math.max(0, Math.min(1, fraction));
-  if (easing === 'linear') return target;
+  if (easing === "linear") return target;
   let low = 0,
     high = 1;
   for (let i = 0; i < 50; i++) {
@@ -58,7 +58,7 @@ export function timeAtOffset(fraction: number, easing: Easing): number {
 // Visibility includes partial entrance/exit and is clipped to the output duration.
 export function estimateVisibility(
   clips: ClipCandidate[],
-  settings: TimingSettings
+  settings: TimingSettings,
 ): Record<string, Visibility> {
   const widths = clips.map((clip) => clipWidth(clip, settings));
   const distance = widths.reduce((sum, width) => sum + width, 0) - settings.viewport_width;
@@ -72,21 +72,21 @@ export function estimateVisibility(
       left += widths[i];
       const exit = timeAtOffset(left / distance, settings.easing) * settings.duration_secs;
       return [clip.id, { enter, exit, duration: exit - enter }];
-    })
+    }),
   );
 }
 
 export function excerptRange(
   clip: ClipCandidate,
   start: number,
-  visibility?: Visibility
+  visibility?: Visibility,
 ): [number, number] {
   const safeStart = Math.max(0, Math.min(Math.round(start), Math.max(0, clip.duration_ms - 1)));
   return [
     safeStart,
     Math.min(
       clip.duration_ms,
-      safeStart + Math.max(1, Math.ceil((visibility?.duration ?? clip.duration_ms / 1000) * 1000))
-    )
+      safeStart + Math.max(1, Math.ceil((visibility?.duration ?? clip.duration_ms / 1000) * 1000)),
+    ),
   ];
 }

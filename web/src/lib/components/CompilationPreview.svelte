@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
-  import { api } from '#lib/api.js';
-  import type { CompilationRequest } from '#lib/types.js';
+  import { onDestroy } from "svelte";
+  import { api } from "#lib/api.js";
+  import type { CompilationRequest } from "#lib/types.js";
 
   let { request, issue }: { request: CompilationRequest; issue: string | null } = $props();
   let aspect = $derived(request.viewport_width / request.viewport_height);
@@ -51,8 +51,8 @@
     try {
       const status = await api.previewStatus(id, signal);
       if (signal.aborted) return;
-      if (status.state === 'failed') {
-        error = status.error ?? 'Preview generation failed.';
+      if (status.state === "failed") {
+        error = status.error ?? "Preview generation failed.";
         pending = false;
         url = null;
         return;
@@ -61,9 +61,9 @@
         url = status.preview_url;
         pending = false;
       }
-      if (status.state !== 'done') timer = setTimeout(() => void poll(id, signal), 500);
+      if (status.state !== "done") timer = setTimeout(() => void poll(id, signal), 500);
       else if (!status.preview_url) {
-        error = 'The preview finished without playable media.';
+        error = "The preview finished without playable media.";
         pending = false;
       }
     } catch (reason) {
@@ -79,7 +79,7 @@
       let active = true;
       let dispose: (() => void) | undefined;
 
-      void import('hls.js')
+      void import("hls.js")
         .then(({ default: Hls }) => {
           if (!active) return;
           if (Hls.isSupported()) {
@@ -87,22 +87,22 @@
             dispose = () => hls.destroy();
             hls.on(Hls.Events.ERROR, (_, detail) => {
               if (detail.fatal)
-                error = 'Preview playback stopped. Generate a new preview to try again.';
+                error = "Preview playback stopped. Generate a new preview to try again.";
             });
             hls.loadSource(source);
             hls.attachMedia(player);
-          } else if (player.canPlayType('application/vnd.apple.mpegurl')) {
+          } else if (player.canPlayType("application/vnd.apple.mpegurl")) {
             player.src = source;
             dispose = () => {
-              player.removeAttribute('src');
+              player.removeAttribute("src");
               player.load();
             };
           } else {
-            error = 'This browser cannot play the preview.';
+            error = "This browser cannot play the preview.";
           }
         })
         .catch(() => {
-          if (active) error = 'Could not load the preview player.';
+          if (active) error = "Could not load the preview player.";
         });
 
       return () => {
@@ -119,17 +119,17 @@
     <div class="flex flex-wrap gap-2">
       {#if job || pending}
         <button class="btn btn-ghost btn-sm" onclick={discard}
-          >{pending ? 'Cancel' : 'Close preview'}</button
+          >{pending ? "Cancel" : "Close preview"}</button
         >
       {/if}
       <button class="btn btn-sm" onclick={start} disabled={issue !== null || pending}>
-        {url || error ? 'Regenerate preview' : 'Generate preview'}
+        {url || error ? "Regenerate preview" : "Generate preview"}
       </button>
     </div>
   </div>
-  <div class="grid min-h-52 place-items-center bg-neutral p-3 sm:min-h-64 sm:p-5">
+  <div class="bg-neutral grid min-h-52 place-items-center p-3 sm:min-h-64 sm:p-5">
     <div
-      class="relative w-full overflow-hidden rounded-field bg-black"
+      class="rounded-field relative w-full overflow-hidden bg-black"
       style:aspect-ratio={aspect}
       style:max-width={`clamp(${aspect * 16}rem, calc(${aspect * 100}dvh - ${aspect * 35}rem), ${aspect * 32}rem)`}
     >
@@ -139,13 +139,13 @@
           controls
           playsinline
           aria-label="Compilation preview"
-          onerror={() => (error = 'Could not play this preview.')}
+          onerror={() => (error = "Could not play this preview.")}
           class="absolute inset-0 h-full w-full object-contain"
         ></video>
       {/if}
     </div>
   </div>
-  <div class="min-h-12 px-4 py-3 text-sm text-base-content/75" role="status">
+  <div class="text-base-content/75 min-h-12 px-4 py-3 text-sm" role="status">
     {#if pending}
       <span class="loading loading-sm loading-spinner align-middle" aria-hidden="true"></span>
       Preparing preview…

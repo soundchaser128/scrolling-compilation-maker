@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { ClipCandidate } from '#lib/types.js';
-  import { excerptRange, type Visibility } from '#lib/timing.js';
+  import type { ClipCandidate } from "#lib/types.js";
+  import { excerptRange, type Visibility } from "#lib/timing.js";
 
   let {
     clip,
     start,
     visibility,
-    onStart
+    onStart,
   }: {
     clip: ClipCandidate;
     start: number;
@@ -18,10 +18,10 @@
   let currentTime = $state(0);
   let ready = $state(false);
   let looping = $state(false);
-  let playbackError = $state('');
+  let playbackError = $state("");
   let internalSeek = false;
   let frame: number;
-  const isVideo = $derived(clip.file_type === 'video');
+  const isVideo = $derived(clip.file_type === "video");
   const segment = $derived(excerptRange(clip, start, visibility));
   const startMs = $derived(segment[0]);
   const endMs = $derived(segment[1]);
@@ -46,13 +46,13 @@
       return;
     }
     looping = true;
-    playbackError = '';
+    playbackError = "";
     seek(startMs / 1000);
     try {
       await video.play();
     } catch {
       looping = false;
-      playbackError = 'Playback could not start. Use the video controls to try again.';
+      playbackError = "Playback could not start. Use the video controls to try again.";
     }
   }
 
@@ -75,7 +75,7 @@
       seek(startMs / 1000);
       if (video.ended)
         void video.play().catch(() => {
-          playbackError = 'Use the video controls to resume playback.';
+          playbackError = "Use the video controls to resume playback.";
         });
     }
   }
@@ -95,10 +95,10 @@
 
 <div class="space-y-4">
   <div>
-    <p class="text-xs font-medium text-base-content/70">Selected clip</p>
-    <h3 class="text-base font-bold wrap-break-word">{clip.title || 'Untitled clip'}</h3>
+    <p class="text-base-content/70 text-xs font-medium">Selected clip</p>
+    <h3 class="text-base font-bold wrap-break-word">{clip.title || "Untitled clip"}</h3>
   </div>
-  <div class="aspect-video overflow-hidden rounded-field bg-neutral">
+  <div class="rounded-field bg-neutral aspect-video overflow-hidden">
     {#if isVideo}
       <video
         {@attach registerVideo}
@@ -120,7 +120,7 @@
         onerror={() => {
           ready = false;
           looping = false;
-          playbackError = 'Could not load the source video.';
+          playbackError = "Could not load the source video.";
         }}
       ></video>
     {:else}
@@ -132,7 +132,7 @@
     <label class="field">
       <span>Source start (seconds)</span>
       <input
-        class="input w-full input-sm"
+        class="input input-sm w-full"
         type="number"
         min="0"
         max={Math.max(0, clip.duration_ms - 1) / 1000}
@@ -146,21 +146,21 @@
         >Use playhead</button
       >
       <button class="btn btn-sm" disabled={!ready} onclick={preview} aria-pressed={looping}
-        >{looping ? 'Stop loop' : 'Play loop'}</button
+        >{looping ? "Stop loop" : "Play loop"}</button
       >
     </div>
-    <p class="text-xs text-base-content/70 tabular-nums">
+    <p class="text-base-content/70 text-xs tabular-nums">
       Playhead {fmt(currentTime * 1000)} · Excerpt {fmt(startMs)}–{fmt(endMs)}
     </p>
     {#if visibility && endMs - startMs < visibility.duration * 1000 - 1}
-      <p class="text-xs text-base-content/70">
+      <p class="text-base-content/70 text-xs">
         This excerpt repeats to fill the clip’s screen time.
       </p>
     {/if}
-    {#if playbackError}<p class="text-xs text-error" role="alert">{playbackError}</p>{/if}
+    {#if playbackError}<p class="text-error text-xs" role="alert">{playbackError}</p>{/if}
   {/if}
   {#if visibility}
-    <p class="border-t border-base-300 pt-3 text-xs text-base-content/70 tabular-nums">
+    <p class="border-base-300 text-base-content/70 border-t pt-3 text-xs tabular-nums">
       On screen {fmt(visibility.enter * 1000)}–{fmt(visibility.exit * 1000)}
     </p>
   {/if}

@@ -2,9 +2,9 @@
   let {
     label,
     placeholder,
-    value = $bindable(''),
+    value = $bindable(""),
     items = $bindable<string[]>([]),
-    search
+    search,
   }: {
     label: string;
     placeholder: string;
@@ -32,7 +32,7 @@
   function update(input: string) {
     value = input;
     clear();
-    const query = input.split(',').at(-1)?.trim() ?? '';
+    const query = input.split(",").at(-1)?.trim() ?? "";
     if (!query) return;
     const current = request;
     timer = setTimeout(async () => {
@@ -49,35 +49,35 @@
 
   function add(input: string) {
     for (const item of input
-      .split(',')
+      .split(",")
       .map((part) => part.trim())
       .filter(Boolean)) {
       if (!items.includes(item)) items = [...items, item];
     }
-    value = '';
+    value = "";
     clear();
   }
 
   function choose(item: string) {
-    const parts = value.split(',');
+    const parts = value.split(",");
     parts[parts.length - 1] = item;
-    add(parts.join(','));
+    add(parts.join(","));
   }
 
   function keydown(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown' && suggestions.length) {
+    if (event.key === "ArrowDown" && suggestions.length) {
       event.preventDefault();
       open = true;
       active = (active + 1) % suggestions.length;
-    } else if (event.key === 'ArrowUp' && suggestions.length) {
+    } else if (event.key === "ArrowUp" && suggestions.length) {
       event.preventDefault();
       open = true;
       active = (active - 1 + suggestions.length) % suggestions.length;
-    } else if (event.key === 'Enter') {
+    } else if (event.key === "Enter") {
       event.preventDefault();
       if (open && active >= 0) choose(suggestions[active]);
       else add(value);
-    } else if (event.key === 'Escape') {
+    } else if (event.key === "Escape") {
       clear();
     }
   }
@@ -116,7 +116,7 @@
       <ul
         id={`${id}-list`}
         role="listbox"
-        class="menu absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+        class="menu rounded-box border-base-300 bg-base-100 absolute z-20 mt-1 max-h-60 w-full overflow-auto border p-1 shadow-lg"
       >
         {#each suggestions as suggestion, index (`${suggestion}_${index}`)}
           <li role="presentation">
