@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
   import type { RenderStatus } from '#lib/types.js';
 
@@ -6,17 +7,26 @@
   let status = $state<RenderStatus | null>(null);
   let error = $state<string | null>(null);
 
-  $effect(() => {
-    const timer = setInterval(async () => {
+  onMount(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function poll() {
       try {
-        status = await api.status(id);
-        if (status && (status.state === 'done' || status.state === 'failed')) clearInterval(timer);
+        const next = await api.status(id);
+        if (!active) return;
+        status = next;
+        if (next.state !== 'done' && next.state !== 'failed') timer = setTimeout(poll, 1000);
       } catch (e) {
-        error = String(e);
-        clearInterval(timer);
+        if (active) error = String(e);
       }
-    }, 1000);
-    return () => clearInterval(timer);
+    }
+
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   });
 
   const pct = $derived(Math.round((status?.progress ?? 0) * 100));
@@ -44,8 +54,9 @@
         </div>{/if}{#if status?.state === 'done' && status.output_path}<a
           class="btn mt-4 self-start btn-neutral"
           href={api.outputUrl(id)}
+          rel="external"
           download>Download compilation ↓</a
-        ><a class="btn self-start btn-neutral" href={api.summaryUrl(id)} download
+        ><a class="btn self-start btn-neutral" href={api.summaryUrl(id)} rel="external" download
           >Download Markdown summary ↓</a
         >{/if}
     </div>

@@ -27,9 +27,13 @@
     )
   );
   let active = $derived(chosen[activeIndex]);
-  let settings = $state<HTMLDialogElement>();
   let draggedId = $state<string>();
   let dropId = $state<string>();
+  let settings: HTMLDialogElement;
+
+  function registerSettings(dialog: HTMLDialogElement) {
+    settings = dialog;
+  }
 
   onMount(() => {
     if (workflow.clips === null) void goto(resolve('/'), { replaceState: true });
@@ -88,7 +92,7 @@
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <a class="btn -ml-3 btn-ghost btn-sm" href={resolve('/clips')}>← Pick clips</a>
     <div class="flex flex-wrap gap-2">
-      <button class="btn btn-sm" onclick={() => settings?.showModal()}>Output settings</button>
+      <button class="btn btn-sm" onclick={() => settings.showModal()}>Output settings</button>
       <button
         class="btn btn-neutral btn-sm"
         disabled={issue !== null}
@@ -102,21 +106,8 @@
         <CompilationPreview {request} {issue} />
       {/key}
     </div>
-    <aside
-      class="min-w-0 rounded-box border border-base-300 bg-base-100 p-4"
-      aria-label="Clip inspector"
-    >
-      {#key active.id}
-        <ClipInspector
-          clip={active}
-          start={workflow.ranges[active.id]?.[0] ?? 0}
-          visibility={visibility[active.id]}
-          onStart={(start) => setStart(active.id, start)}
-        />
-      {/key}
-    </aside>
     <section
-      class="min-w-0 rounded-box border border-base-300 bg-base-100 lg:col-span-2"
+      class="min-w-0 rounded-box border border-base-300 bg-base-100 lg:col-span-2 lg:row-start-2"
       aria-labelledby="clip-order-title"
     >
       <div
@@ -181,9 +172,22 @@
         {/each}
       </ol>
     </section>
+    <aside
+      class="min-w-0 rounded-box border border-base-300 bg-base-100 p-4 lg:col-start-2 lg:row-start-1"
+      aria-label="Clip inspector"
+    >
+      {#key active.id}
+        <ClipInspector
+          clip={active}
+          start={workflow.ranges[active.id]?.[0] ?? 0}
+          visibility={visibility[active.id]}
+          onStart={(start) => setStart(active.id, start)}
+        />
+      {/key}
+    </aside>
   </div>
 
-  <dialog class="modal" bind:this={settings} aria-labelledby="settings-title">
+  <dialog class="modal" {@attach registerSettings} aria-labelledby="settings-title">
     <div class="modal-box">
       <h2 id="settings-title" class="mb-4 text-lg font-bold">Output settings</h2>
       <TimingSettings />

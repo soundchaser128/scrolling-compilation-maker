@@ -57,10 +57,9 @@ export function saveWorkflow() {
 }
 
 export function selectedClips(): ClipCandidate[] {
-  const pool = new Map((workflow.clips ?? []).map((clip) => [clip.id, clip]));
+  const pool = Object.fromEntries((workflow.clips ?? []).map((clip) => [clip.id, clip]));
   return workflow.selected.flatMap((id) => {
-    const clip = pool.get(id);
-    return clip ? [clip] : [];
+    return Object.hasOwn(pool, id) ? [pool[id]] : [];
   });
 }
 

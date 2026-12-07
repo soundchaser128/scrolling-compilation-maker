@@ -127,11 +127,11 @@
       </button>
     </div>
   </div>
-  <div class="grid min-h-64 place-items-center bg-neutral p-3 sm:min-h-96 sm:p-5">
+  <div class="grid min-h-52 place-items-center bg-neutral p-3 sm:min-h-64 sm:p-5">
     <div
-      class="relative w-full overflow-hidden rounded-field bg-black text-white"
+      class="relative w-full overflow-hidden rounded-field bg-black"
       style:aspect-ratio={aspect}
-      style:max-width={`min(${aspect * 56}vh, ${aspect * 36}rem)`}
+      style:max-width={`clamp(${aspect * 16}rem, calc(${aspect * 100}dvh - ${aspect * 35}rem), ${aspect * 32}rem)`}
     >
       {#if url}
         <video
@@ -156,7 +156,7 @@
     {:else if !url}
       Generate a preview to watch the current clip order, timing, and output settings.
     {:else}
-      Preview of the current edit.
+      {request.duration_secs}s · {request.viewport_width} × {request.viewport_height}
     {/if}
   </div>
 </section>

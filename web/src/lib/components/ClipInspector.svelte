@@ -14,27 +14,32 @@
     onStart: (start: number) => void;
   } = $props();
 
-  let video: HTMLVideoElement | undefined = $state();
+  let video: HTMLVideoElement;
   let currentTime = $state(0);
   let ready = $state(false);
   let looping = $state(false);
   let playbackError = $state('');
   let internalSeek = false;
+  let frame: number;
   const isVideo = $derived(clip.file_type === 'video');
   const segment = $derived(excerptRange(clip, start, visibility));
   const startMs = $derived(segment[0]);
   const endMs = $derived(segment[1]);
   const fmt = (ms: number) => `${(ms / 1000).toFixed(2)}s`;
 
-  function seekStart() {
-    if (!video) return;
-    if (video.currentTime === startMs / 1000) return;
+  function registerVideo(player: HTMLVideoElement) {
+    video = player;
+    return () => cancelAnimationFrame(frame);
+  }
+
+  function seek(seconds: number) {
+    if (video.currentTime === seconds) return;
     internalSeek = true;
-    video.currentTime = startMs / 1000;
+    video.currentTime = seconds;
   }
 
   async function preview() {
-    if (!video || !ready) return;
+    if (!ready) return;
     if (looping) {
       looping = false;
       video.pause();
@@ -42,7 +47,7 @@
     }
     looping = true;
     playbackError = '';
-    seekStart();
+    seek(startMs / 1000);
     try {
       await video.play();
     } catch {
@@ -54,10 +59,7 @@
   function setStart(seconds: number) {
     const [next] = excerptRange(clip, seconds * 1000, visibility);
     onStart(next);
-    if (video && ready && video.currentTime !== next / 1000) {
-      internalSeek = true;
-      video.currentTime = next / 1000;
-    }
+    if (ready) seek(next / 1000);
     return next / 1000;
   }
 
@@ -68,9 +70,9 @@
   }
 
   function checkBoundary() {
-    if (!video || !looping || video.seeking) return;
+    if (!looping || video.seeking) return;
     if (video.currentTime * 1000 >= endMs || video.currentTime * 1000 < startMs) {
-      seekStart();
+      seek(startMs / 1000);
       if (video.ended)
         void video.play().catch(() => {
           playbackError = 'Use the video controls to resume playback.';
@@ -83,25 +85,12 @@
     internalSeek = false;
   }
 
-  // Restart when selection/settings change the excerpt, including while paused.
-  $effect(() => {
-    const start = startMs;
-    const end = endMs;
-    if (looping && video && ready && end > start) {
-      seekStart();
-    }
-  });
-
-  $effect(() => {
-    if (!looping) return;
-    let frame: number;
-    const tick = () => {
-      checkBoundary();
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  });
+  function trackPlayback() {
+    cancelAnimationFrame(frame);
+    if (!looping || video.paused) return;
+    checkBoundary();
+    frame = requestAnimationFrame(trackPlayback);
+  }
 </script>
 
 <div class="space-y-4">
@@ -112,7 +101,7 @@
   <div class="aspect-video overflow-hidden rounded-field bg-neutral">
     {#if isVideo}
       <video
-        bind:this={video}
+        {@attach registerVideo}
         src={clip.content_url}
         preload="metadata"
         controls
@@ -123,10 +112,10 @@
         class="h-full w-full object-contain"
         onloadedmetadata={() => {
           ready = true;
-          seekStart();
+          seek(startMs / 1000);
         }}
         onseeking={onSeeking}
-        ontimeupdate={checkBoundary}
+        onplaying={trackPlayback}
         onended={checkBoundary}
         onerror={() => {
           ready = false;
@@ -153,7 +142,7 @@
       />
     </label>
     <div class="flex flex-wrap gap-2">
-      <button class="btn btn-sm" disabled={!ready} onclick={() => setStart(currentTime)}
+      <button class="btn btn-sm" disabled={!ready} onclick={() => setStart(video.currentTime)}
         >Use playhead</button
       >
       <button class="btn btn-sm" disabled={!ready} onclick={preview} aria-pressed={looping}
