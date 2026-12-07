@@ -55,10 +55,12 @@
           class="btn btn-neutral mt-4 self-start"
           href={api.outputUrl(id)}
           rel="external"
-          download>Download compilation ↓</a
-        ><a class="btn btn-neutral self-start" href={api.summaryUrl(id)} rel="external" download
-          >Download Markdown summary ↓</a
-        >{/if}
+          download
+        >
+          Download compilation ↓
+        </a><a class="btn btn-neutral self-start" href={api.summaryUrl(id)} rel="external" download>
+          Download Markdown summary ↓
+        </a>{/if}
     </div>
   </section>
 {/if}

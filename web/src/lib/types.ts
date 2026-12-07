@@ -84,3 +84,19 @@ export interface RenderStatus {
   outputPath: string | null;
   error: string | null;
 }
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+}
+
+export interface ProjectDetails extends ProjectSummary {
+  description: string | null;
+  draft_version: number;
+  draft_json: string;
+  render_id: string | null;
+  render_error: string | null;
+}

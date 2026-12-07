@@ -1,7 +1,7 @@
 import type { ClipCandidate, Easing } from "./types.js";
 
 export interface TimingSettings {
-  durationSecs: number;
+  durationSecs: number | null | undefined;
   viewportWidth: number;
   viewportHeight: number;
   easing: Easing;

@@ -1,31 +1,20 @@
 <script lang="ts">
-  import type { Codec, Effort, Quality, RenderRequest } from "#lib/types.js";
+  import { compilationIssue, getProjectWorkflow, selectedClips } from "#lib/workflow.svelte.js";
 
-  import {
-    compilationIssue,
-    compilationRequest,
-    selectedClips,
-    workflow,
-  } from "#lib/workflow.svelte.js";
-
-  let codec = $state<Codec>("x264");
-  let quality = $state<Quality>("medium");
-  let effort = $state<Effort>("medium");
-  let gpu = $state(false);
-  let { onRender, loading }: { onRender: (request: RenderRequest) => void; loading: boolean } =
-    $props();
-
-  function submit() {
-    onRender({ ...compilationRequest(), codec, quality, effort, gpu });
-  }
-
-  let chosen = $derived(selectedClips());
+  const project = getProjectWorkflow();
+  const workflow = project.draft;
+  let { onRender }: { onRender: () => void } = $props();
+  let chosen = $derived(selectedClips(workflow));
   let issue = $derived(compilationIssue(chosen, workflow.timing));
   let {
     viewportWidth: width,
     viewportHeight: height,
     durationSecs: duration,
   } = $derived(workflow.timing);
+
+  function changed() {
+    project.changed();
+  }
 </script>
 
 <section class="card bg-base-100 card-border shadow-sm">
@@ -35,36 +24,63 @@
       {chosen.length} clips · {width} × {height} · {duration ?? "–"}s
     </p>
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <label class="field"
-        ><span>Codec</span><select class="select w-full" bind:value={codec}
-          ><option value="x264">H.264</option><option value="hevc">HEVC</option><option value="av1"
-            >AV1</option
-          ></select
-        ></label
-      >
-      <label class="field"
-        ><span>Quality</span><select class="select w-full" bind:value={quality}
-          ><option value="low">Low</option><option value="medium">Medium</option><option
-            value="high">High</option
-          ><option value="veryhigh">Very High</option></select
-        ></label
-      >
-      <label class="field"
-        ><span>Encoding effort</span><select class="select w-full" bind:value={effort}
-          ><option value="low">Low</option><option value="medium">Medium</option><option
-            value="high">High</option
-          ></select
-        ></label
-      >
-      <label class="rounded-box border-base-300 flex items-center gap-3 self-end border p-3"
-        ><input class="checkbox" type="checkbox" bind:checked={gpu} /><span
-          class="text-sm font-bold">GPU encoding</span
-        ></label
-      >
+      <label class="field">
+        <span>Codec</span><select
+          class="select w-full"
+          bind:value={workflow.encoding.codec}
+          onchange={changed}
+          disabled={project.rendering}
+        >
+          <option value="x264">H.264</option><option value="hevc">HEVC</option><option value="av1">
+            AV1
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Quality</span><select
+          class="select w-full"
+          bind:value={workflow.encoding.quality}
+          onchange={changed}
+          disabled={project.rendering}
+        >
+          <option value="low">Low</option><option value="medium">Medium</option><option
+            value="high"
+          >
+            High
+          </option><option value="veryhigh">Very High</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Encoding effort</span><select
+          class="select w-full"
+          bind:value={workflow.encoding.effort}
+          onchange={changed}
+          disabled={project.rendering}
+        >
+          <option value="low">Low</option><option value="medium">Medium</option><option
+            value="high"
+          >
+            High
+          </option>
+        </select>
+      </label>
+      <label class="rounded-box border-base-300 flex items-center gap-3 self-end border p-3">
+        <input
+          class="checkbox"
+          type="checkbox"
+          bind:checked={workflow.encoding.gpu}
+          onchange={changed}
+          disabled={project.rendering}
+        /><span class="text-sm font-bold">GPU encoding</span>
+      </label>
     </div>
     <div class="border-base-300 mt-6 border-t pt-6">
       {#if issue}<p class="text-base-content/75 mb-3 text-sm">{issue}</p>{/if}
-      <button class="btn btn-neutral" onclick={submit} disabled={issue !== null || loading}>
+      <button
+        class="btn btn-neutral"
+        onclick={onRender}
+        disabled={issue !== null || project.rendering || project.conflict}
+      >
         Render compilation
       </button>
     </div>

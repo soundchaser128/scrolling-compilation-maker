@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { workflow, saveWorkflow, selectedClips } from "#lib/workflow.svelte.js";
+  import { getProjectWorkflow, selectedClips } from "#lib/workflow.svelte.js";
   import { clipWidth } from "#lib/timing.js";
 
-  let chosen = $derived(selectedClips());
+  const project = getProjectWorkflow();
+  const workflow = project.draft;
+
+  let chosen = $derived(selectedClips(workflow));
   let distance = $derived(
     chosen.reduce((sum, clip) => sum + clipWidth(clip, workflow.timing), 0) -
       workflow.timing.viewportWidth,
@@ -10,8 +13,7 @@
   let aspect = $derived(`${workflow.timing.viewportWidth}:${workflow.timing.viewportHeight}`);
 
   function changed() {
-    workflow.jobId = null;
-    saveWorkflow();
+    project.changed();
   }
 
   function setAspect(event: Event) {
@@ -24,8 +26,8 @@
 
 <div>
   <div class="grid gap-4 sm:grid-cols-2">
-    <label class="field"
-      ><span>Compilation duration (seconds)</span>
+    <label class="field">
+      <span>Compilation duration (seconds)</span>
       <input
         class="input w-full"
         type="number"
@@ -33,25 +35,25 @@
         max="120"
         step="1"
         bind:value={workflow.timing.durationSecs}
-        onchange={changed}
+        oninput={changed}
       />
     </label>
-    <label class="field"
-      ><span>Output aspect ratio</span>
+    <label class="field">
+      <span>Output aspect ratio</span>
       <select class="select w-full" value={aspect} onchange={setAspect}>
         <option value="1080:1920">9:16 · Portrait</option>
         <option value="1920:1080">16:9 · Landscape</option>
         <option value="1080:1080">1:1 · Square</option>
       </select>
     </label>
-    <label class="field"
-      ><span>Scroll movement</span>
+    <label class="field">
+      <span>Scroll movement</span>
       <select class="select w-full" bind:value={workflow.timing.easing} onchange={changed}>
         <option value="linear">Linear</option><option value="ease">Ease</option>
       </select>
     </label>
-    <label class="field"
-      ><span>Crop each clip</span>
+    <label class="field">
+      <span>Crop each clip</span>
       <select class="select w-full" bind:value={workflow.timing.crop} onchange={changed}>
         <option value="">Original aspect ratio</option><option value="9:16">9:16</option>
         <option value="16:9">16:9</option><option value="1:1">1:1</option>

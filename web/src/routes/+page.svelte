@@ -1,148 +1,135 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { api } from "#lib/api.js";
-  import ClipGrid from "#lib/components/ClipGrid.svelte";
-  import FilterForm from "#lib/components/FilterForm.svelte";
-  import type { ClipSearch } from "#lib/types.js";
-  import { saveWorkflow, selectedClips, workflow } from "#lib/workflow.svelte.js";
+  import { onMount } from "svelte";
+  import { api, ApiError } from "#lib/api.js";
+  import type { ProjectSummary } from "#lib/types.js";
 
-  let loading = $state(false);
-  let error = $state<string | null>(null);
-  let showSelected = $state(false);
-  let selected = $derived(new Set(workflow.selected));
-  let chosen = $derived(selectedClips());
-  let visibleClips = $derived(showSelected ? chosen : workflow.clips);
-  let pagination = $derived(workflow.clipPagination);
+  let projects = $state<ProjectSummary[] | null>(null);
+  let name = $state("");
+  let description = $state("");
+  let loading = $state(true);
+  let creating = $state(false);
+  let deleting = $state<string | null>(null);
+  let listError = $state<string | null>(null);
+  let createError = $state<string | null>(null);
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-  async function search(filters: ClipSearch, page = 0) {
-    if (loading) return;
+  async function load() {
     loading = true;
-    error = null;
-    showSelected = false;
+    listError = null;
     try {
-      const { content: clips, ...pagination } = await api.clips(filters, page);
-      const results = new Set(clips.map((clip) => clip.id));
-      workflow.retainedClips = selectedClips().filter((clip) => !results.has(clip.id));
-      workflow.clips = clips;
-      workflow.search = filters;
-      workflow.clipPagination = pagination;
-      saveWorkflow();
-      return true;
-    } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      projects = await api.projects();
+    } catch (reason) {
+      listError = String(reason);
     } finally {
       loading = false;
     }
   }
 
-  async function changePage(page: number) {
-    if (workflow.search && (await search(workflow.search, page))) {
-      window.scrollTo({ top: 0, behavior: "instant" });
+  onMount(() => {
+    void load();
+  });
+
+  async function create(event: SubmitEvent) {
+    event.preventDefault();
+    if (creating || !name.trim()) return;
+    creating = true;
+    createError = null;
+    try {
+      const { id } = await api.createProject(name.trim(), description.trim() || null);
+      await goto(resolve("/projects/[id]", { id }));
+    } catch (reason) {
+      createError = String(reason);
+    } finally {
+      creating = false;
     }
   }
 
-  function toggle(id: string) {
-    if (selected.has(id)) {
-      workflow.selected = workflow.selected.filter((item) => item !== id);
-      workflow.retainedClips = workflow.retainedClips.filter((clip) => clip.id !== id);
-    } else {
-      workflow.selected = [...workflow.selected, id];
+  async function remove(project: ProjectSummary) {
+    if (deleting || !window.confirm(`Permanently delete “${project.name}”?`)) return;
+    deleting = project.id;
+    listError = null;
+    try {
+      await api.deleteProject(project.id, project.revision);
+      projects = projects?.filter(({ id }) => id !== project.id) ?? [];
+    } catch (reason) {
+      if (reason instanceof ApiError && [404, 409].includes(reason.status)) {
+        await load();
+        listError ??= "The project changed. Review the refreshed list and try again.";
+      } else {
+        listError = String(reason);
+      }
+    } finally {
+      deleting = null;
     }
-    workflow.jobId = null;
-    saveWorkflow();
-  }
-
-  function onResetSelected() {
-    workflow.selected = [];
-    workflow.retainedClips = [];
-    workflow.jobId = null;
-    saveWorkflow();
   }
 </script>
 
-<FilterForm initial={workflow.search} {loading} onSearch={search} />
+<svelte:head><title>Projects — Scrolling Compilation Maker</title></svelte:head>
 
-{#if error}
-  <div class="alert alert-error mb-4" role="alert">{error}</div>
-{/if}
-
-<div
-  class="border-base-300 bg-base-200 sticky top-0 z-10 mb-4 flex flex-wrap items-center justify-between gap-3 border-b py-3"
->
-  <h2 class="text-lg font-bold">
-    <span role="status">
-      {#if loading}
-        <span class="loading loading-spinner loading-sm align-middle" aria-hidden="true"></span>
-        Searching…
-      {:else if showSelected}
-        Selected clips
-      {:else}
-        Results{workflow.clips === null ? "" : ` (${workflow.clips.length})`}
-      {/if}
-    </span>
-  </h2>
-  {#if !showSelected && pagination && (!pagination.first || !pagination.last)}
-    <nav class="join" aria-label="Clip result pages">
-      <button
-        type="button"
-        class="btn join-item btn-sm"
-        disabled={loading || pagination.first}
-        onclick={() => changePage(pagination.page - 1)}
-      >
-        Previous
-      </button>
-      <span
-        class="join-item border-base-300 flex items-center border-y px-3 text-sm tabular-nums"
-        aria-live="polite"
-      >
-        {pagination.page < pagination.totalPages
-          ? `Page ${pagination.page + 1} of ${pagination.totalPages}`
-          : `Page ${pagination.page + 1}`}
-      </span>
-      <button
-        type="button"
-        class="btn join-item btn-sm"
-        disabled={loading || pagination.last}
-        onclick={() => changePage(pagination.page + 1)}
-      >
-        Next
-      </button>
-    </nav>
-  {/if}
-  <div class="flex flex-wrap items-center gap-2">
-    {#if chosen.length > 0}
-      <button type="button" class="btn btn-sm" onclick={onResetSelected}>Reset selection</button>
+<h1 class="mb-6 text-3xl font-extrabold">Projects</h1>
+<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <section aria-label="Saved projects">
+    {#if listError}
+      <div class="alert alert-error mb-4" role="alert">
+        <span>{listError}</span>
+        <button class="btn btn-sm" onclick={load} disabled={loading}>Refresh list</button>
+      </div>
     {/if}
-    <button
-      type="button"
-      class="btn btn-sm"
-      aria-pressed={showSelected}
-      onclick={() => (showSelected = !showSelected)}
-    >
-      {chosen.length} selected
-    </button>
-    <button
-      type="button"
-      class="btn btn-neutral btn-sm"
-      disabled={chosen.length < 2}
-      onclick={() => goto(resolve("/edit"))}
-    >
-      Open editor
-    </button>
-  </div>
+    {#if loading}
+      <p role="status">Loading projects…</p>
+    {:else if projects?.length === 0}
+      <p class="rounded-box border-base-300 bg-base-100 border px-5 py-8">
+        Create a project to start a compilation.
+      </p>
+    {:else if projects}
+      <ul class="grid gap-3">
+        {#each projects as project (project.id)}
+          <li
+            class="rounded-box border-base-300 bg-base-100 flex flex-wrap items-center justify-between gap-3 border p-4"
+          >
+            <div class="min-w-0">
+              <a
+                class="font-bold break-words hover:underline"
+                href={resolve("/projects/[id]", { id: project.id })}
+              >
+                {project.name}
+              </a>
+              <p class="text-base-content/70 text-sm">
+                Updated {date.format(new Date(project.updated_at))}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm text-error"
+              onclick={() => remove(project)}
+              disabled={deleting !== null}
+              aria-label={`Delete ${project.name}`}
+            >
+              Delete
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <form class="card card-border bg-base-100" onsubmit={create}>
+    <div class="card-body">
+      <h2 class="card-title">New project</h2>
+      <label class="field">
+        <span>Name</span><input class="input w-full" bind:value={name} required />
+      </label>
+      <label class="field">
+        <span>Description (optional)</span><textarea
+          class="textarea w-full"
+          bind:value={description}></textarea>
+      </label>
+      {#if createError}<p class="text-error text-sm" role="alert">{createError}</p>{/if}
+      <button class="btn btn-neutral mt-2" disabled={!name.trim() || creating}>
+        {creating ? "Creating…" : "Create project"}
+      </button>
+    </div>
+  </form>
 </div>
-
-{#if visibleClips?.length}
-  <ClipGrid clips={visibleClips} {selected} {toggle} />
-{:else if !loading}
-  <p class="text-base-content/70 py-8 text-center text-sm">
-    {#if showSelected}
-      Select at least two clips to open the editor.
-    {:else if visibleClips}
-      No clips found. Try a different search or fewer filters.
-    {:else}
-      Search the library to find clips for your compilation.
-    {/if}
-  </p>
-{/if}

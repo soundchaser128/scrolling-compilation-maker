@@ -1,5 +1,14 @@
+import { createContext } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
-import type { ClipCandidate, ClipPagination, ClipSearch, CompilationRequest } from "#lib/types.js";
+import { api, ApiError } from "./api.js";
+import type {
+  ClipCandidate,
+  ClipPagination,
+  ClipSearch,
+  CompilationRequest,
+  ProjectDetails,
+  RenderRequest,
+} from "./types.js";
 import { clampClipStart, clipWidth, defaultTiming, type TimingSettings } from "./timing.js";
 
 interface WorkflowData {
@@ -9,65 +18,143 @@ interface WorkflowData {
   clipPagination: ClipPagination | null;
   selected: string[];
   starts: Record<string, number>;
-  jobId: string | null;
   timing: TimingSettings;
   overlay: "none" | "performers" | "tags";
   song: string;
+  encoding: Pick<RenderRequest, "codec" | "quality" | "effort" | "gpu">;
 }
 
-const empty = (): WorkflowData => ({
-  clips: null,
-  retainedClips: [],
-  search: null,
-  clipPagination: null,
-  selected: [],
-  starts: {},
-  jobId: null,
-  timing: { ...defaultTiming },
-  overlay: "none",
-  song: "",
-});
+const defaultEncoding = { codec: "x264", quality: "medium", effort: "medium", gpu: false } as const;
 
-function restore(): WorkflowData {
-  try {
-    const saved = sessionStorage.getItem("workflow");
-    if (!saved) return empty();
-    const { version, ranges, ...data } = JSON.parse(saved) as Partial<WorkflowData> & {
-      version?: number;
-      ranges?: Record<string, [number, number]>;
-    };
-    const restored = {
-      ...empty(),
-      ...data,
-      starts:
-        data.starts ??
-        Object.fromEntries(Object.entries(ranges ?? {}).map(([id, [start]]) => [id, start])),
-      timing: { ...defaultTiming, ...data.timing },
-    };
-    if (version === undefined) {
-      // Earlier versions rendered in result order, regardless of the order clips were picked.
-      const selected = new Set(restored.selected);
-      restored.selected = (restored.clips ?? [])
-        .filter((clip) => selected.has(clip.id))
-        .map((clip) => clip.id);
+export class ProjectWorkflow {
+  draft = $state<WorkflowData>({
+    clips: null,
+    retainedClips: [],
+    search: null,
+    clipPagination: null,
+    selected: [],
+    starts: {},
+    timing: { ...defaultTiming },
+    overlay: "none",
+    song: "",
+    encoding: { ...defaultEncoding },
+  });
+
+  revision = $state(0);
+  renderId = $state<string | null>(null);
+  dirty = $state(false);
+  saving = $state(false);
+  rendering = $state(false);
+  conflict = $state(false);
+  saveError = $state<string | null>(null);
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private pending: Promise<void> | undefined;
+
+  constructor(readonly project: ProjectDetails) {
+    const draft = JSON.parse(project.draft_json) as Partial<WorkflowData>;
+    // Copy known fields so only the draft contract is sent back to the server.
+    Object.assign(this.draft, {
+      clips: draft.clips ?? null,
+      retainedClips: draft.retainedClips ?? [],
+      search: draft.search ?? null,
+      clipPagination: draft.clipPagination ?? null,
+      selected: draft.selected ?? [],
+      starts: draft.starts ?? {},
+      timing: { ...defaultTiming, ...draft.timing },
+      overlay: draft.overlay ?? "none",
+      song: draft.song ?? "",
+      encoding: { ...defaultEncoding, ...draft.encoding },
+    });
+    this.revision = project.revision;
+    this.renderId = project.render_id;
+  }
+
+  changed() {
+    this.dirty = true;
+    clearTimeout(this.timer);
+    if (!this.pending && !this.rendering && !this.saveError) {
+      this.timer = setTimeout(() => void this.flush(), 350);
     }
-    return restored;
-  } catch {
-    return empty();
+  }
+
+  async flush(): Promise<boolean> {
+    clearTimeout(this.timer);
+    if (this.conflict) return false;
+    if (this.pending) {
+      await this.pending;
+      return !this.dirty;
+    }
+    if (!this.dirty) return true;
+    this.pending = this.saveChanges();
+    try {
+      await this.pending;
+      return !this.dirty;
+    } finally {
+      this.pending = undefined;
+    }
+  }
+
+  private async saveChanges() {
+    this.saving = true;
+    this.saveError = null;
+    try {
+      while (this.dirty) {
+        const { durationSecs } = this.draft.timing;
+        const body = JSON.stringify({
+          ...this.draft,
+          timing: {
+            ...this.draft.timing,
+            durationSecs:
+              durationSecs != null &&
+              Number.isInteger(durationSecs) &&
+              durationSecs >= 0 &&
+              durationSecs <= 0xffffffff
+                ? durationSecs
+                : null,
+          },
+        });
+        this.dirty = false;
+        const { rev } = await api.saveProject(this.project.id, this.revision, body);
+        this.revision = rev;
+      }
+    } catch (error) {
+      this.dirty = true;
+      this.reportConflict(error);
+      if (!this.conflict) this.saveError = String(error);
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  private reportConflict(error: unknown) {
+    if (error instanceof ApiError && error.status === 409) {
+      this.conflict = true;
+      this.saveError =
+        "This project changed in another tab. Reload the server version to continue.";
+    }
+  }
+
+  async startRender() {
+    if (this.rendering) return;
+    this.rendering = true;
+    try {
+      if (!(await this.flush())) return;
+      const { id, rev } = await api.render(this.project.id, this.revision);
+      this.revision = rev;
+      this.renderId = id;
+    } catch (error) {
+      this.reportConflict(error);
+      throw error;
+    } finally {
+      this.rendering = false;
+      if (this.dirty && !this.saveError) this.changed();
+    }
   }
 }
 
-export const workflow = $state<WorkflowData>(restore());
+export const [getProjectWorkflow, setProjectWorkflow] = createContext<ProjectWorkflow>();
 
-export function saveWorkflow() {
-  try {
-    sessionStorage.setItem("workflow", JSON.stringify({ ...workflow, version: 1 }));
-  } catch {
-    // The workflow still works for the current page session if storage is unavailable.
-  }
-}
-
-export function selectedClips(): ClipCandidate[] {
+export function selectedClips(workflow: WorkflowData): ClipCandidate[] {
   const clipsById = new SvelteMap(
     [...(workflow.clips ?? []), ...workflow.retainedClips].map((clip) => [clip.id, clip]),
   );
@@ -80,6 +167,7 @@ export function selectedClips(): ClipCandidate[] {
 export function compilationIssue(clips: ClipCandidate[], timing: TimingSettings): string | null {
   if (clips.length < 2) return "Select at least two clips.";
   if (
+    timing.durationSecs == null ||
     !Number.isInteger(timing.durationSecs) ||
     timing.durationSecs < 1 ||
     timing.durationSecs > 120
@@ -90,12 +178,13 @@ export function compilationIssue(clips: ClipCandidate[], timing: TimingSettings)
   return null;
 }
 
-export function compilationRequest(): CompilationRequest {
+export function compilationRequest(workflow: WorkflowData): CompilationRequest {
   const { timing, song, overlay, starts } = workflow;
-  const chosen = selectedClips();
+  const chosen = selectedClips(workflow);
 
   return {
     ...timing,
+    durationSecs: timing.durationSecs ?? 0,
     crop: timing.crop || null,
     song: song.trim() || null,
     text: overlay === "none" ? null : overlay,

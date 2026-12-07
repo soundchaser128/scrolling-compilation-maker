@@ -1,18 +1,16 @@
-use axum::{
-    Json,
-    extract::{Path, Query, State},
-    http::StatusCode,
-    response::IntoResponse,
-};
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::response::IntoResponse;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::render::{self, ClipSelection, RenderRequest};
-use crate::database::{ProjectDetailsResponse, SaveProjectError};
+use crate::api::state::AppState;
+use crate::database::{ProjectDetailsResponse, ProjectListResponse, SaveProjectError};
 use crate::error::{ApiError, ApiResult};
 use crate::render::Text;
 use crate::types::{DRAFT_VERSION, DraftOverlay, FileType, ProjectDraft};
-use crate::{api::state::AppState, database::ProjectListResponse};
 
 async fn load_project(state: &AppState, id: Uuid) -> ApiResult<ProjectDetailsResponse> {
     Ok(state.database.get_project(id).await?)

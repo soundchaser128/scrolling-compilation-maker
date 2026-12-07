@@ -127,8 +127,10 @@
               aria-selected={active === index}
               class:menu-active={active === index}
               onmousedown={(event) => event.preventDefault()}
-              onclick={() => choose(suggestion)}>{suggestion}</button
+              onclick={() => choose(suggestion)}
             >
+              {suggestion}
+            </button>
           </li>
         {/each}
       </ul>
@@ -136,14 +138,16 @@
   </div>
   <div class="flex flex-wrap gap-1">
     {#each items as item (item)}
-      <span class="badge badge-outline"
-        >{item}
+      <span class="badge badge-outline">
+        {item}
         <button
           type="button"
           aria-label={`Remove ${item}`}
-          onclick={() => (items = items.filter((entry) => entry !== item))}>×</button
-        ></span
-      >
+          onclick={() => (items = items.filter((entry) => entry !== item))}
+        >
+          ×
+        </button>
+      </span>
     {/each}
   </div>
 </div>

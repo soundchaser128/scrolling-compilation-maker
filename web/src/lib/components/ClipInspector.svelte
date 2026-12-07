@@ -83,9 +83,9 @@
       />
     </label>
     <div class="flex flex-wrap gap-2">
-      <button class="btn btn-sm" disabled={!ready} onclick={() => setStart(video.currentTime)}
-        >Use playhead</button
-      >
+      <button class="btn btn-sm" disabled={!ready} onclick={() => setStart(video.currentTime)}>
+        Use playhead
+      </button>
     </div>
     <p class="text-base-content/70 text-xs tabular-nums">
       Playhead {formatDuration(currentTime * 1000)}

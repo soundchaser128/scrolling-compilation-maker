@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { saveWorkflow, workflow } from "#lib/workflow.svelte.js";
+  import { getProjectWorkflow } from "#lib/workflow.svelte.js";
+
+  const project = getProjectWorkflow();
+  const workflow = project.draft;
 
   function changed() {
-    workflow.jobId = null;
-    saveWorkflow();
+    project.changed();
   }
 </script>
 
@@ -21,7 +23,7 @@
     class="input w-full"
     type="url"
     bind:value={workflow.song}
-    onchange={changed}
+    oninput={changed}
     placeholder="Optional"
   />
 </label>

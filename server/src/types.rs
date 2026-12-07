@@ -1,9 +1,11 @@
-use std::{collections::BTreeMap, num::ParseIntError};
+use std::collections::BTreeMap;
+use std::num::ParseIntError;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{api::clips::ClipCandidate, source::ClipOrder};
+use crate::api::clips::ClipCandidate;
+use crate::source::ClipOrder;
 
 #[derive(Clone, Debug)]
 pub struct AspectRatio {

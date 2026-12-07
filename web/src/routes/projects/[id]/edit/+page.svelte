@@ -9,14 +9,16 @@
   import {
     compilationIssue,
     compilationRequest,
-    saveWorkflow,
+    getProjectWorkflow,
     selectedClips,
-    workflow,
   } from "#lib/workflow.svelte.js";
 
-  let chosen = $derived(selectedClips());
+  const project = getProjectWorkflow();
+  const workflow = project.draft;
+
+  let chosen = $derived(selectedClips(workflow));
   let issue = $derived(compilationIssue(chosen, workflow.timing));
-  let request = $derived(compilationRequest());
+  let request = $derived(compilationRequest(workflow));
   let activeId = $state<string>();
   let activeIndex = $derived(
     Math.max(
@@ -34,7 +36,8 @@
   }
 
   onMount(() => {
-    if (chosen.length < 2) void goto(resolve("/"), { replaceState: true });
+    if (chosen.length < 2)
+      void goto(resolve("/projects/[id]", { id: project.project.id }), { replaceState: true });
   });
 
   function moveClip(id: string, to: number) {
@@ -46,15 +49,13 @@
     order.splice(to, 0, id);
     activeId = id;
     workflow.selected = order;
-    workflow.jobId = null;
-    saveWorkflow();
+    project.changed();
   }
 
   function setStart(id: string, start: number) {
     if (start === (workflow.starts[id] ?? 0)) return;
     workflow.starts[id] = start;
-    workflow.jobId = null;
-    saveWorkflow();
+    project.changed();
   }
 
   function beginDrag(event: DragEvent, id: string) {
@@ -86,14 +87,21 @@
 
 {#if active && chosen.length >= 2}
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <a class="btn btn-ghost btn-sm -ml-3" href={resolve("/")}>← Pick clips</a>
+    <a
+      class="btn btn-ghost btn-sm -ml-3"
+      href={resolve("/projects/[id]", { id: project.project.id })}
+    >
+      ← Pick clips
+    </a>
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-sm" onclick={() => settings.showModal()}>Output settings</button>
       <button
         class="btn btn-neutral btn-sm"
         disabled={issue !== null}
-        onclick={() => goto(resolve("/render"))}>Continue to render</button
+        onclick={() => goto(resolve("/projects/[id]/render", { id: project.project.id }))}
       >
+        Continue to render
+      </button>
     </div>
   </div>
   <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -119,13 +127,17 @@
           <button
             class="btn btn-sm"
             disabled={activeIndex === 0}
-            onclick={() => moveClip(active.id, activeIndex - 1)}>← Move earlier</button
+            onclick={() => moveClip(active.id, activeIndex - 1)}
           >
+            ← Move earlier
+          </button>
           <button
             class="btn btn-sm"
             disabled={activeIndex === chosen.length - 1}
-            onclick={() => moveClip(active.id, activeIndex + 1)}>Move later →</button
+            onclick={() => moveClip(active.id, activeIndex + 1)}
           >
+            Move later →
+          </button>
         </div>
       </div>
       <ol class="flex gap-2 overflow-x-auto p-4" aria-label="Clips in playback order">
@@ -151,12 +163,12 @@
               aria-pressed={active.id === clip.id}
               onclick={() => (activeId = clip.id)}
             >
-              <span class="text-xs font-medium"
-                >{index + 1} · {clip.fileType === "video" ? "Video" : "Image"}</span
-              >
-              <span class="w-full truncate" title={clip.title || undefined}
-                >{clip.title || "Untitled clip"}</span
-              >
+              <span class="text-xs font-medium">
+                {index + 1} · {clip.fileType === "video" ? "Video" : "Image"}
+              </span>
+              <span class="w-full truncate" title={clip.title || undefined}>
+                {clip.title || "Untitled clip"}
+              </span>
             </button>
           </li>
         {/each}

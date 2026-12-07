@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { api } from "#lib/api.js";
+  import { getProjectWorkflow } from "#lib/workflow.svelte.js";
   import type { CompilationRequest } from "#lib/types.js";
 
   let { request, issue }: { request: CompilationRequest; issue: string | null } = $props();
+  const project = getProjectWorkflow();
   let aspect = $derived(request.viewportWidth / request.viewportHeight);
   let job = $state<string | null>(null);
   let url = $state<string | null>(null);
@@ -31,7 +33,7 @@
     const current = revision;
     pending = true;
     try {
-      const { id } = await api.preview(request);
+      const { id } = await api.preview(project.project.id, request);
       if (current !== revision) {
         void api.cancelPreview(id).catch(() => undefined);
         return;
@@ -118,9 +120,9 @@
     <h2 id="preview-title" class="text-sm font-bold">Compilation preview</h2>
     <div class="flex flex-wrap gap-2">
       {#if job || pending}
-        <button class="btn btn-ghost btn-sm" onclick={discard}
-          >{pending ? "Cancel" : "Close preview"}</button
-        >
+        <button class="btn btn-ghost btn-sm" onclick={discard}>
+          {pending ? "Cancel" : "Close preview"}
+        </button>
       {/if}
       <button class="btn btn-sm" onclick={start} disabled={issue !== null || pending}>
         {url || error ? "Regenerate preview" : "Generate preview"}
