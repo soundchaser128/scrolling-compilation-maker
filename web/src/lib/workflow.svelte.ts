@@ -1,5 +1,5 @@
 import { SvelteMap } from "svelte/reactivity";
-import type { ClipCandidate, ClipSearch, CompilationRequest } from "#lib/types.js";
+import type { ClipCandidate, ClipPagination, ClipSearch, CompilationRequest } from "#lib/types.js";
 import {
   clipWidth,
   defaultTiming,
@@ -12,6 +12,7 @@ interface WorkflowData {
   clips: ClipCandidate[] | null;
   retainedClips: ClipCandidate[];
   search: ClipSearch | null;
+  clipPagination: ClipPagination | null;
   selected: string[];
   ranges: Record<string, [number, number]>;
   jobId: string | null;
@@ -24,6 +25,7 @@ const empty = (): WorkflowData => ({
   clips: null,
   retainedClips: [],
   search: null,
+  clipPagination: null,
   selected: [],
   ranges: {},
   jobId: null,
@@ -39,7 +41,7 @@ function restore(): WorkflowData {
     const { version, ...data } = JSON.parse(saved) as Partial<WorkflowData> & { version?: number };
     const restored = { ...empty(), ...data, timing: { ...defaultTiming, ...data.timing } };
     if (version === undefined) {
-      // Earlier versions rendered in pool order, regardless of the order clips were picked.
+      // Earlier versions rendered in result order, regardless of the order clips were picked.
       const selected = new Set(restored.selected);
       restored.selected = (restored.clips ?? [])
         .filter((clip) => selected.has(clip.id))
@@ -62,11 +64,11 @@ export function saveWorkflow() {
 }
 
 export function selectedClips(): ClipCandidate[] {
-  const pool = new SvelteMap(
+  const clipsById = new SvelteMap(
     [...(workflow.clips ?? []), ...workflow.retainedClips].map((clip) => [clip.id, clip]),
   );
   return workflow.selected.flatMap((id) => {
-    const clip = pool.get(id);
+    const clip = clipsById.get(id);
     return clip ? [clip] : [];
   });
 }

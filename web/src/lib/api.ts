@@ -1,5 +1,5 @@
 import type {
-  ClipCandidate,
+  ClipPage,
   ClipSearch,
   CompilationRequest,
   RenderRequest,
@@ -21,11 +21,12 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   tags: (q: string) => req<string[]>(`/api/tags?query=${encodeURIComponent(q)}`),
   people: (q: string) => req<string[]>(`/api/people?query=${encodeURIComponent(q)}`),
-  pool: ({ query, ...filters }: ClipSearch) => {
-    const path = query ? `/api/pool?query=${encodeURIComponent(query)}` : "/api/pool";
-    return req<ClipCandidate[]>(path, {
+  clips: ({ query, ...filters }: ClipSearch, page: number) => {
+    const params = new URLSearchParams({ page: String(page) });
+    if (query) params.set("query", query);
+    return req<ClipPage>(`/api/clips?${params}`, {
       method: "POST",
-      body: JSON.stringify({ ...filters, max_clip_duration_ms: null }),
+      body: JSON.stringify(filters),
     });
   },
   render: (body: RenderRequest) =>

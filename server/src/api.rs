@@ -1,19 +1,23 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
-use axum::{
-    Json, Router,
-    extract::{Query, State},
-    routing::{get, post},
-};
+use axum::extract::{Path, Query, State};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 use uuid::Uuid;
 
-use crate::{
-    error::ApiResult,
-    source::{MediaSource, PoolOrder, PoolParams},
-    state::AppState,
-    types::{FileType, MediaFile, Orientation},
+use crate::error::ApiResult;
+use crate::jobs::{JobState, JobStatus};
+use crate::render::{self, ExportEncoding, RenderMode, RenderParams, Text};
+use crate::source::{ClipOrder, FetchFilesParams, MediaSource, Page, Pagination};
+use crate::state::AppState;
+use crate::types::{
+    AspectRatio, ClipInfo, Codec, Effort, FileType, MediaFile, Orientation, Quality, ScrollEasing,
 };
 
 #[derive(Serialize)]
@@ -53,29 +57,19 @@ fn candidate(m: &MediaFile, content_base: &str) -> ClipCandidate {
 }
 
 #[derive(Deserialize)]
-pub struct PoolRequest {
+struct ClipFilters {
     #[serde(default)]
-    pub tags: Vec<String>,
+    tags: Vec<String>,
     #[serde(default)]
-    pub people: Vec<String>,
+    people: Vec<String>,
     #[serde(default)]
-    pub orientation: Orientation,
+    orientation: Orientation,
     #[serde(default)]
-    pub with_images: bool,
-    #[serde(default = "default_max_duration")]
-    pub max_clip_duration_ms: Option<u64>,
-    #[serde(default = "default_pool_size")]
-    pub pool_size: usize,
-    pub category: Option<String>,
+    with_images: bool,
+    max_clip_duration_ms: Option<u64>,
+    category: Option<String>,
     #[serde(default)]
-    pub order: PoolOrder,
-}
-
-fn default_max_duration() -> Option<u64> {
-    Some(30_000)
-}
-fn default_pool_size() -> usize {
-    50
+    order: ClipOrder,
 }
 
 #[derive(Deserialize)]
@@ -83,37 +77,61 @@ pub struct AutocompleteQuery {
     pub query: Option<String>,
 }
 
-#[tracing::instrument(skip_all, fields(pool_size = req.pool_size, max_clip_duration_ms = ?req.max_clip_duration_ms, with_images = req.with_images))]
-async fn create_pool(
+#[derive(Deserialize)]
+struct ClipQuery {
+    query: Option<String>,
+    #[serde(default)]
+    page: u32,
+    #[serde(default = "default_page_size")]
+    size: u32,
+}
+
+fn default_page_size() -> u32 {
+    50
+}
+
+#[tracing::instrument(skip_all, fields(page = search.page, size = search.size))]
+async fn search_clips(
     State(state): State<AppState>,
-    Query(search): Query<AutocompleteQuery>,
-    Json(req): Json<PoolRequest>,
-) -> ApiResult<Json<Vec<ClipCandidate>>> {
-    if !(1..=200).contains(&req.pool_size) || req.max_clip_duration_ms == Some(0) {
+    Query(search): Query<ClipQuery>,
+    Json(filters): Json<ClipFilters>,
+) -> ApiResult<Json<Page<ClipCandidate>>> {
+    if !(1..=200).contains(&search.size) {
         return Err(crate::error::ApiError::BadRequest(
-            "pool size must be 1-200 and duration must be positive".into(),
+            "page size must be 1–200".into(),
         ));
     }
-    let files = state
+    let page = state
         .source
-        .fetch_pool(PoolParams {
-            pool_size: req.pool_size,
-            max_clip_duration_ms: req.max_clip_duration_ms,
-            orientation: req.orientation,
-            tags: req.tags,
-            people: req.people,
-            with_images: req.with_images,
-            category: req.category,
-            query: search.query,
-            order: req.order,
-        })
+        .fetch_files(
+            FetchFilesParams {
+                max_clip_duration_ms: filters.max_clip_duration_ms,
+                orientation: filters.orientation,
+                tags: filters.tags,
+                people: filters.people,
+                with_images: filters.with_images,
+                category: filters.category,
+                query: search.query,
+                order: filters.order,
+            },
+            Pagination {
+                page: search.page,
+                size: search.size,
+            },
+        )
         .await?;
-    let candidates: Vec<ClipCandidate> = files
-        .iter()
-        .map(|m| candidate(m, &state.config.content_url))
-        .collect();
-    tracing::info!(count = candidates.len(), "created media pool");
-    Ok(Json(candidates))
+    Ok(Json(Page {
+        content: page
+            .content
+            .iter()
+            .map(|file| candidate(file, &state.config.content_url))
+            .collect(),
+        page: page.page,
+        first: page.first,
+        last: page.last,
+        total_pages: page.total_pages,
+        size: page.size,
+    }))
 }
 
 async fn autocomplete_tags(
@@ -144,7 +162,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/config", get(get_config))
         .route("/api/tags", get(autocomplete_tags))
         .route("/api/people", get(autocomplete_people))
-        .route("/api/pool", post(create_pool))
+        .route("/api/clips", post(search_clips))
         .route("/api/render", post(start_render))
         .route("/api/render/{id}", get(render_status))
         .route("/api/preview", post(start_preview))
@@ -157,20 +175,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/summary/{id}", get(download_summary))
         .with_state(state)
 }
-
-use axum::extract::Path;
-use std::{
-    sync::atomic::{AtomicU64, Ordering},
-    time::Duration,
-};
-use tokio::sync::Mutex;
-use tokio_util::sync::CancellationToken;
-
-use crate::{
-    jobs::{JobState, JobStatus},
-    render::{self, ExportEncoding, RenderMode, RenderParams, Text},
-    types::{AspectRatio, ClipInfo, Codec, Effort, Quality, ScrollEasing},
-};
 
 #[derive(Deserialize)]
 #[allow(unused)]

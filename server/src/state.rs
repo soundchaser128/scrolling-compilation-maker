@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::{config::Config, jobs::JobRegistry, source::alexandria::AlexandriaMediaSource};
+use crate::config::Config;
+use crate::jobs::JobRegistry;
+use crate::source::alexandria::AlexandriaMediaSource;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -13,7 +15,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(config: Config) -> color_eyre::Result<Self> {
-        let source = AlexandriaMediaSource::new(config.api_url.clone(), config.content_url.clone());
+        let source = AlexandriaMediaSource::new(config.api_url.clone());
         let work_dir = Arc::new(std::env::temp_dir().join(format!("scm-{}", uuid::Uuid::new_v4())));
         std::fs::create_dir_all(&*work_dir)?;
         std::fs::create_dir_all(&config.output_dir)?;

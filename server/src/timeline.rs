@@ -1,5 +1,6 @@
-use crate::types::{ClipInfo, ScrollEasing};
 use color_eyre::eyre::{OptionExt, Result, bail};
+
+use crate::types::{ClipInfo, ScrollEasing};
 
 pub(crate) struct ScrollTimeline {
     pub duration_secs: u32,

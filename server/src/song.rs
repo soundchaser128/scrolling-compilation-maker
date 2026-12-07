@@ -1,5 +1,7 @@
-use color_eyre::{Result, eyre::bail};
 use std::path::{Path, PathBuf};
+
+use color_eyre::Result;
+use color_eyre::eyre::bail;
 
 #[tracing::instrument(skip_all, err)]
 pub async fn download_song(url: &str, dest_dir: &Path) -> Result<PathBuf> {

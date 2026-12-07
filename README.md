@@ -1,8 +1,7 @@
 # Scrolling Compilation Maker
 
-Make a scrolling compilation from an Alexandria media pool. Select clips and set
-their start times. Generate a preview on the clip selection page, or continue
-to the render page to export an MP4.
+Make a scrolling compilation from clips in Alexandria. Select clips and set
+their start times in the editor. Use the render page to export an MP4.
 
 ## Requirements
 
@@ -55,7 +54,9 @@ The binary embeds the built frontend and serves the UI and API from one origin; 
 | `OUTPUT_DIR` | `./output` | Directory for rendered MP4 files |
 | `GPU` | `false` | Set to `true` to use GPU encoding by default |
 
-Choose filters and generate a pool, select at least two clips and adjust their ranges, then choose render settings and download the finished file. Jobs and selections are held in memory and are lost when the server or page is restarted.
+Search for clips and use the page controls to browse the results. Select at
+least two clips and open the editor. Adjust their ranges, then open the render
+page. Choose the render settings and download the finished file.
 
 ## Compilation preview
 

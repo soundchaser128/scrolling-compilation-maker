@@ -1,28 +1,22 @@
 mod decode;
 mod encoding;
 
-use std::{
-    path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
-    thread,
-    time::{Duration, Instant},
-};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{OptionExt, Result, WrapErr, bail, ensure, eyre};
+use decode::{AUDIO_RATE, AudioDecoder, VideoDecoder};
+pub(crate) use encoding::ExportEncoding;
 use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_app::AppSrc;
 use tokio_util::sync::CancellationToken;
 
-use crate::{
-    timeline::ScrollTimeline,
-    types::{ClipInfo, ScrollEasing},
-};
-use decode::{AUDIO_RATE, AudioDecoder, VideoDecoder};
-pub(crate) use encoding::ExportEncoding;
+use crate::timeline::ScrollTimeline;
+use crate::types::{ClipInfo, ScrollEasing};
 
 const FPS: u32 = 30;
 const FRAME_QUEUE: u64 = 4;
@@ -336,9 +330,10 @@ fn video_caps(width: u32, height: u32) -> gst::Caps {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use std::{fs, path::Path};
+    use std::fs;
+    use std::path::Path;
 
+    use super::*;
     use crate::types::{Codec, Effort, Quality};
 
     fn fixture(description: &str, path: &Path) {

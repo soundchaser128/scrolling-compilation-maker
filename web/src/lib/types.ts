@@ -25,6 +25,18 @@ export interface ClipSearch {
   order: ClipOrder;
 }
 
+export interface ClipPagination {
+  page: number;
+  first: boolean;
+  last: boolean;
+  total_pages: number;
+  size: number;
+}
+
+export interface ClipPage extends ClipPagination {
+  content: ClipCandidate[];
+}
+
 export type Codec = "x264" | "hevc" | "av1";
 export type Quality = "low" | "medium" | "high" | "veryhigh";
 export type Effort = "low" | "medium" | "high";

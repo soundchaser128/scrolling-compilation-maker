@@ -13,22 +13,32 @@
   let selected = $derived(new Set(workflow.selected));
   let chosen = $derived(selectedClips());
   let visibleClips = $derived(showSelected ? chosen : workflow.clips);
+  let pagination = $derived(workflow.clipPagination);
 
-  async function search(filters: ClipSearch) {
+  async function search(filters: ClipSearch, page = 0) {
+    if (loading) return;
     loading = true;
     error = null;
     showSelected = false;
     try {
-      const clips = await api.pool(filters);
+      const { content: clips, ...pagination } = await api.clips(filters, page);
       const results = new Set(clips.map((clip) => clip.id));
       workflow.retainedClips = selectedClips().filter((clip) => !results.has(clip.id));
       workflow.clips = clips;
       workflow.search = filters;
+      workflow.clipPagination = pagination;
       saveWorkflow();
+      return true;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
       loading = false;
+    }
+  }
+
+  async function changePage(page: number) {
+    if (workflow.search && (await search(workflow.search, page))) {
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
 
@@ -65,6 +75,34 @@
       {/if}
     </span>
   </h2>
+  {#if !showSelected && pagination && (!pagination.first || !pagination.last)}
+    <nav class="join" aria-label="Clip result pages">
+      <button
+        type="button"
+        class="btn join-item btn-sm"
+        disabled={loading || pagination.first}
+        onclick={() => changePage(pagination.page - 1)}
+      >
+        Previous
+      </button>
+      <span
+        class="join-item border-base-300 flex items-center border-y px-3 text-sm tabular-nums"
+        aria-live="polite"
+      >
+        {pagination.page < pagination.total_pages
+          ? `Page ${pagination.page + 1} of ${pagination.total_pages}`
+          : `Page ${pagination.page + 1}`}
+      </span>
+      <button
+        type="button"
+        class="btn join-item btn-sm"
+        disabled={loading || pagination.last}
+        onclick={() => changePage(pagination.page + 1)}
+      >
+        Next
+      </button>
+    </nav>
+  {/if}
   <div class="flex flex-wrap items-center gap-2">
     <button
       type="button"
