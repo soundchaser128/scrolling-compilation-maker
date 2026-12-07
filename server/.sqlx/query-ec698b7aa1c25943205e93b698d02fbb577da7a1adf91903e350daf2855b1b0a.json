@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO projects (id, name, description, draft_json)\n            VALUES ($1, $2, $3, '{}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "ec698b7aa1c25943205e93b698d02fbb577da7a1adf91903e350daf2855b1b0a"
+}

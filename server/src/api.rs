@@ -3,7 +3,7 @@ use axum::routing::{get, post};
 
 use crate::api::state::AppState;
 
-mod clips;
+pub mod clips;
 mod project;
 mod render;
 pub mod state;
@@ -14,9 +14,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/tags", get(clips::autocomplete_tags))
         .route("/api/people", get(clips::autocomplete_people))
         .route("/api/clips", post(clips::search_clips))
-        .route("/api/render", post(render::start_render))
-        .route("/api/render/{id}", get(render::render_status))
-        .route("/api/preview", post(render::start_preview))
+        .route("/api/render/{id}", get(render::export_status))
         .route(
             "/api/preview/{id}",
             get(render::render_status).delete(render::cancel_preview),
@@ -35,5 +33,6 @@ pub fn router(state: AppState) -> Router {
                 .delete(project::delete_project),
         )
         .route("/api/projects/{id}/render", post(project::render_project))
+        .route("/api/projects/{id}/preview", post(project::preview_project))
         .with_state(state)
 }

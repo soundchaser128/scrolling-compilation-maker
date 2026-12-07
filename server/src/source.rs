@@ -5,7 +5,7 @@ use crate::types::{MediaFile, Orientation};
 
 pub mod alexandria;
 
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ClipOrder {
     #[default]

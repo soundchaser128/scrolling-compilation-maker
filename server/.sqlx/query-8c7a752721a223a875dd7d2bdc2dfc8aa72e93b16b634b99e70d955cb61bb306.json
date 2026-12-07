@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE projects SET render_error = $1 WHERE id = $2 AND render_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8c7a752721a223a875dd7d2bdc2dfc8aa72e93b16b634b99e70d955cb61bb306"
+}

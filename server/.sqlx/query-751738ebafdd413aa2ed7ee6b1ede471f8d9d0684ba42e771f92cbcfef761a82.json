@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT render_error FROM projects WHERE render_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "render_error",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "render_error"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "751738ebafdd413aa2ed7ee6b1ede471f8d9d0684ba42e771f92cbcfef761a82"
+}

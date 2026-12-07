@@ -8,7 +8,7 @@ use crate::error::ApiResult;
 use crate::source::{ClipOrder, FetchFilesParams, MediaSource, Page, Pagination};
 use crate::types::{FileType, MediaFile, Orientation};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipCandidate {
     pub id: Uuid,

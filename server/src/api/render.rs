@@ -212,25 +212,7 @@ pub struct JobCreated {
     pub id: Uuid,
 }
 
-pub async fn start_render(
-    State(state): State<AppState>,
-    Json(req): Json<RenderRequest>,
-) -> ApiResult<Json<JobCreated>> {
-    start_job(state, req, false).await
-}
-
-pub async fn start_preview(
-    State(state): State<AppState>,
-    Json(req): Json<RenderRequest>,
-) -> ApiResult<Json<JobCreated>> {
-    start_job(state, req, true).await
-}
-
-pub async fn start_job(
-    state: AppState,
-    req: RenderRequest,
-    preview: bool,
-) -> ApiResult<Json<JobCreated>> {
+pub fn validate_request(req: &RenderRequest) -> ApiResult<()> {
     let output_dimension = |size| (16..=3840).contains(&size) && size % 2 == 0;
     let http_url = |url: &str| {
         reqwest::Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
@@ -253,7 +235,15 @@ pub async fn start_job(
             "Invalid render settings, media URL, or clip range".into(),
         ));
     }
-    let (id, status) = state.jobs.create(preview).await;
+    if let Some(crop) = &req.crop {
+        AspectRatio::parse(crop).map_err(crate::error::ApiError::BadRequest)?;
+    }
+    Ok(())
+}
+
+pub async fn start_job(state: AppState, req: RenderRequest, id: Uuid, project_id: Option<Uuid>) {
+    let preview = project_id.is_none();
+    let status = state.jobs.create(id, preview).await;
     let progress = Arc::new(AtomicU64::new(0));
     let cancel = {
         let mut status = status.lock().await;
@@ -263,9 +253,26 @@ pub async fn start_job(
     };
     tokio::spawn(
         async move {
-            let task = run_render(&state, req, status, id, progress, cancel.clone(), preview);
-            if !preview {
+            let task = run_render(
+                &state,
+                req,
+                status.clone(),
+                id,
+                progress,
+                cancel.clone(),
+                preview,
+            );
+            if let Some(project_id) = project_id {
                 task.await;
+                let error = status.lock().await.error.clone();
+                if let Some(error) = error
+                    && let Err(error) = state
+                        .database
+                        .record_render_error(project_id, id, &error)
+                        .await
+                {
+                    tracing::error!(%error, "could not record project render failure");
+                }
                 return;
             }
 
@@ -288,7 +295,6 @@ pub async fn start_job(
         }
         .instrument(tracing::info_span!("render_job", %id, preview)),
     );
-    Ok(Json(JobCreated { id }))
 }
 
 pub async fn cancel_preview(
@@ -312,6 +318,48 @@ pub struct RenderStatus {
     pub output_path: Option<String>,
     pub preview_url: Option<String>,
     pub error: Option<String>,
+}
+
+pub async fn export_status(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<RenderStatus>> {
+    match render_status(State(state.clone()), Path(id)).await {
+        Err(crate::error::ApiError::NotFound(_)) => {}
+        result => return result,
+    }
+
+    // The renderer renames the MP4 into place after writing the summary.
+    let output = state.config.output_dir.join(format!("{id}.mp4"));
+    match tokio::fs::metadata(&output).await {
+        Ok(metadata) if metadata.is_file() => {
+            return Ok(Json(RenderStatus {
+                state: "done".into(),
+                progress: 1.0,
+                output_path: Some(output.to_string_lossy().into_owned()),
+                preview_url: None,
+                error: None,
+            }));
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+
+    let error = state
+        .database
+        .latest_render_error(id)
+        .await?
+        .ok_or_else(|| crate::error::ApiError::NotFound("job not found".into()))?;
+    Ok(Json(RenderStatus {
+        state: "failed".into(),
+        progress: 0.0,
+        output_path: None,
+        preview_url: None,
+        error: Some(
+            error.unwrap_or_else(|| "Render interrupted. Start a new export to retry.".into()),
+        ),
+    }))
 }
 
 pub async fn render_status(

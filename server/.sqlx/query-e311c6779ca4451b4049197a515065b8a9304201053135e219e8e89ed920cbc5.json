@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE projects SET \n                draft_json = $1,\n                revision = revision + 1,\n                name = coalesce($4, name),\n                description = coalesce($5, description)\n            WHERE id = $2 AND revision = $3\n            RETURNING revision\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "revision",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "revision"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e311c6779ca4451b4049197a515065b8a9304201053135e219e8e89ed920cbc5"
+}

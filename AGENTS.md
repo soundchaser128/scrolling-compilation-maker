@@ -29,3 +29,8 @@ Use two spaces in frontend source and PascalCase for Svelte components, such as 
 Run `cargo test --manifest-path server/Cargo.toml` for the Rust suite. Place new tests in the relevant module’s `#[cfg(test)]` block. Name each test for its expected behavior. Render tests generate temporary media and require GStreamer plugins.
 
 Run `npm run check --prefix web` for Svelte and TypeScript diagnostics. Run `npm run lint --prefix web` for Prettier and ESLint checks.
+
+## Database
+
+Use `sqlx` query macros like `sqlx::query!()`, `sqlx::query_as!()` and `sqlx::query_scalar!()`, do not use the runtime query variants
+like `sqlx::query()` and so on. Regenerate the sqlx query cache by running `cargo sqlx prepare`.

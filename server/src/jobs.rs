@@ -46,11 +46,10 @@ pub struct JobRegistry {
 }
 
 impl JobRegistry {
-    pub async fn create(&self, preview: bool) -> (Uuid, Arc<Mutex<JobStatus>>) {
-        let id = Uuid::new_v4();
+    pub async fn create(&self, id: Uuid, preview: bool) -> Arc<Mutex<JobStatus>> {
         let status = Arc::new(Mutex::new(JobStatus::new(preview)));
         self.jobs.lock().await.insert(id, status.clone());
-        (id, status)
+        status
     }
 
     pub async fn remove(&self, id: Uuid) {

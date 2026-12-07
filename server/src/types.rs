@@ -1,7 +1,9 @@
-use std::num::ParseIntError;
+use std::{collections::BTreeMap, num::ParseIntError};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use crate::{api::clips::ClipCandidate, source::ClipOrder};
 
 #[derive(Clone, Debug)]
 pub struct AspectRatio {
@@ -255,5 +257,95 @@ impl Default for Quality {
 impl Default for Effort {
     fn default() -> Self {
         Self::Medium
+    }
+}
+
+pub const DRAFT_VERSION: i64 = 1;
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ProjectDraft {
+    pub clips: Option<Vec<ClipCandidate>>,
+    pub retained_clips: Vec<ClipCandidate>,
+    pub search: Option<DraftSearch>,
+    pub clip_pagination: Option<DraftPagination>,
+    pub selected: Vec<Uuid>,
+    pub starts: BTreeMap<Uuid, u64>,
+    pub timing: DraftTiming,
+    pub overlay: DraftOverlay,
+    pub song: String,
+    pub encoding: DraftEncoding,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftSearch {
+    pub query: String,
+    pub tags: Vec<String>,
+    pub people: Vec<String>,
+    pub orientation: Orientation,
+    pub category: String,
+    pub order: ClipOrder,
+    pub with_images: bool,
+    pub max_duration_seconds: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftPagination {
+    pub page: u32,
+    pub first: bool,
+    pub last: bool,
+    pub total_pages: u32,
+    pub size: u32,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftTiming {
+    pub duration_secs: Option<u32>,
+    pub viewport_width: u32,
+    pub viewport_height: u32,
+    pub easing: ScrollEasing,
+    pub crop: String,
+}
+
+impl Default for DraftTiming {
+    fn default() -> Self {
+        Self {
+            duration_secs: Some(60),
+            viewport_width: 1920,
+            viewport_height: 1080,
+            easing: ScrollEasing::Linear,
+            crop: String::new(),
+        }
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DraftOverlay {
+    #[default]
+    None,
+    Performers,
+    Tags,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct DraftEncoding {
+    pub codec: Codec,
+    pub quality: Quality,
+    pub effort: Effort,
+    pub gpu: bool,
+}
+
+impl Default for DraftEncoding {
+    fn default() -> Self {
+        Self {
+            codec: Codec::X264,
+            quality: Quality::Medium,
+            effort: Effort::Medium,
+            gpu: false,
+        }
     }
 }

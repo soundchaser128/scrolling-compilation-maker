@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE projects SET render_id = $1, render_error = NULL, revision = revision + 1\n             WHERE id = $2 AND revision = $3 RETURNING revision",
+  "describe": {
+    "columns": [
+      {
+        "name": "revision",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "revision"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fc3b6fde4ec134d3ec42306dfed2e80b8f2ce07e8db88cdb36b07ed1c94ebe9f"
+}
