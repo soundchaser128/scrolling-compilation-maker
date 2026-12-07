@@ -1,12 +1,17 @@
+use sqlx::SqlitePool;
+
+use crate::api::state::AppState;
+use crate::database::Database;
+
 mod api;
 mod assets;
 mod config;
+mod database;
 mod error;
 mod jobs;
 mod render;
 mod song;
 mod source;
-mod state;
 mod timeline;
 mod types;
 
@@ -22,9 +27,13 @@ async fn main() -> color_eyre::Result<()> {
         .init();
 
     let config = config::Config::from_env();
+    let pool = SqlitePool::connect(&config.database_url).await?;
+    let database = Database::new(pool);
+    database.migrate().await?;
+
     gstreamer::init()?;
     let bind_addr = config.bind_addr.clone();
-    let state = state::AppState::new(config)?;
+    let state = AppState::new(config, database)?;
     let app = api::router(state).fallback(assets::serve);
 
     let listener = tokio::net::TcpListener::bind(bind_addr).await?;

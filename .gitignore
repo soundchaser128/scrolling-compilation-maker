@@ -6,3 +6,5 @@ config.toml
 /server/output
 
 .DS_Store
+
+.env

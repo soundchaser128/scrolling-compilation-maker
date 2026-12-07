@@ -7,6 +7,7 @@ pub struct Config {
     pub bind_addr: String,
     pub output_dir: PathBuf,
     pub gpu: bool,
+    pub database_url: String,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -24,6 +25,7 @@ impl Config {
             bind_addr: env_or("BIND_ADDR", "127.0.0.1:3001"),
             output_dir: PathBuf::from(env_or("OUTPUT_DIR", "./output")),
             gpu: env_or("GPU", "false") == "true",
+            database_url: env_or("DATABASE_URL", "sqlite://scm.db?mode=rwc"),
         }
     }
 }
