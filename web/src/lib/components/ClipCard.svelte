@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDuration } from "#lib/time.ts";
   import type { ClipCandidate } from "#lib/types.js";
 
   let {
@@ -44,7 +45,7 @@
   <div class="card-body gap-2 p-3">
     <h3 class="truncate text-sm font-bold" {title}>{title}</h3>
     <p class="text-base-content/70 truncate text-xs">
-      {clip.fileType === "video" ? `${(clip.durationMs / 1000).toFixed(1)}s` : "Image"}
+      {clip.fileType === "video" ? formatDuration(clip.durationMs) : "Image"}
       {#if clip.performers.length}
         · {clip.performers.join(", ")}{/if}
     </p>

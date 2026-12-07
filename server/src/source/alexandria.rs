@@ -4,6 +4,7 @@ use color_eyre::Result;
 use color_eyre::eyre::bail;
 use reqwest::{Client, Url};
 use serde::Deserialize;
+use tracing::info;
 
 use crate::source::{ClipOrder, FetchFilesParams, MediaSource, Page, Pagination};
 use crate::types::{MediaFile, PageResponse};
@@ -24,12 +25,13 @@ impl AlexandriaMediaSource {
 }
 
 impl MediaSource for AlexandriaMediaSource {
-    #[tracing::instrument(skip_all, fields(page = pagination.page, size = pagination.size), err)]
+    #[tracing::instrument(skip(self), fields(page = pagination.page, size = pagination.size), err)]
     async fn fetch_files(
         &self,
         params: FetchFilesParams,
         pagination: Pagination,
     ) -> Result<Page<MediaFile>> {
+        info!("fetching files");
         let query = params
             .query
             .as_deref()
@@ -72,11 +74,8 @@ impl MediaSource for AlexandriaMediaSource {
             if let Some(orientation) = params.orientation.as_api_param() {
                 pairs.append_pair("orientation", orientation);
             }
-            if let Some(duration) = params.max_clip_duration_ms {
-                pairs.append_pair(
-                    "maxDurationSeconds",
-                    &(duration as f64 / 1000.0).to_string(),
-                );
+            if let Some(duration) = params.max_duration_seconds {
+                pairs.append_pair("maxDurationSeconds", &duration.to_string());
             }
             for person in &params.people {
                 pairs.append_pair("person", person);
@@ -85,6 +84,7 @@ impl MediaSource for AlexandriaMediaSource {
                 pairs.append_pair("tag", tag);
             }
         }
+        info!(url = url.as_str(), "sending request");
 
         let response = self.client.get(url).send().await?;
         if !response.status().is_success() {
@@ -106,8 +106,9 @@ impl MediaSource for AlexandriaMediaSource {
         })
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(skip(self), err)]
     async fn fetch_people(&self, prefix: Option<&str>) -> Result<Vec<String>> {
+        info!("fetching people");
         let mut url = Url::parse(&format!("{}/api/people/autocomplete", self.api_url))?;
         if let Some(prefix) = prefix {
             url.query_pairs_mut().append_pair("query", prefix);
@@ -116,8 +117,9 @@ impl MediaSource for AlexandriaMediaSource {
         Ok(people.into_iter().map(|p| p.name).collect())
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(skip(self), err)]
     async fn fetch_tags(&self, prefix: Option<&str>) -> Result<Vec<String>> {
+        info!("fetching tags");
         let mut url = Url::parse(&format!("{}/api/tag", self.api_url))?;
         if let Some(prefix) = prefix {
             url.query_pairs_mut().append_pair("query", prefix);
@@ -194,7 +196,7 @@ mod tests {
         let page = source
             .fetch_files(
                 FetchFilesParams {
-                    max_clip_duration_ms: Some(30_500),
+                    max_duration_seconds: Some(30.5),
                     orientation: Orientation::Portrait,
                     tags: vec!["tag".into()],
                     people: vec!["Alice".into(), "Bob".into()],

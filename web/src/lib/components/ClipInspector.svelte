@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ClipCandidate } from "#lib/types.js";
   import { clampClipStart } from "#lib/timing.js";
+  import { formatDuration } from "#lib/time.ts";
 
   let {
     clip,
@@ -18,7 +19,6 @@
   let playbackError = $state("");
   const isVideo = $derived(clip.fileType === "video");
   const startMs = $derived(clampClipStart(clip, start));
-  const fmt = (ms: number) => `${(ms / 1000).toFixed(2)}s`;
 
   function registerVideo(player: HTMLVideoElement) {
     video = player;
@@ -88,7 +88,7 @@
       >
     </div>
     <p class="text-base-content/70 text-xs tabular-nums">
-      Playhead {fmt(currentTime * 1000)}
+      Playhead {formatDuration(currentTime * 1000)}
     </p>
     {#if playbackError}<p class="text-error text-xs" role="alert">{playbackError}</p>{/if}
   {/if}

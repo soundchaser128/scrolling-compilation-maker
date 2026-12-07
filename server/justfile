@@ -1,0 +1,22 @@
+[default]
+default:
+    @just --list
+
+format:
+    cargo +nightly fmt
+
+lint:
+    cargo clippy --all-targets
+
+check:
+    cargo check
+
+test:
+    cargo test
+
+build:
+    cargo build --release
+
+[working-directory: '..']
+run:
+    cargo run --manifest-path server/Cargo.toml

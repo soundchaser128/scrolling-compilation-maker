@@ -75,7 +75,7 @@ struct ClipFilters {
     #[serde(default)]
     with_images: bool,
 
-    max_clip_duration_ms: Option<u64>,
+    max_duration_seconds: Option<f64>,
 
     category: Option<String>,
 
@@ -92,8 +92,10 @@ pub struct AutocompleteQuery {
 #[derive(Deserialize)]
 struct ClipQuery {
     query: Option<String>,
+
     #[serde(default)]
     page: u32,
+
     #[serde(default = "default_page_size")]
     size: u32,
 }
@@ -110,14 +112,14 @@ async fn search_clips(
 ) -> ApiResult<Json<Page<ClipCandidate>>> {
     if !(1..=200).contains(&search.size) {
         return Err(crate::error::ApiError::BadRequest(
-            "page size must be 1–200".into(),
+            "page size must be 1-200".into(),
         ));
     }
     let page = state
         .source
         .fetch_files(
             FetchFilesParams {
-                max_clip_duration_ms: filters.max_clip_duration_ms,
+                max_duration_seconds: filters.max_duration_seconds,
                 orientation: filters.orientation,
                 tags: filters.tags,
                 people: filters.people,
@@ -167,25 +169,6 @@ async fn get_config(State(state): State<AppState>) -> Json<serde_json::Value> {
         "gpu": state.config.gpu,
         "outputDir": state.config.output_dir.to_string_lossy(),
     }))
-}
-
-pub fn router(state: AppState) -> Router {
-    Router::new()
-        .route("/api/config", get(get_config))
-        .route("/api/tags", get(autocomplete_tags))
-        .route("/api/people", get(autocomplete_people))
-        .route("/api/clips", post(search_clips))
-        .route("/api/render", post(start_render))
-        .route("/api/render/{id}", get(render_status))
-        .route("/api/preview", post(start_preview))
-        .route(
-            "/api/preview/{id}",
-            get(render_status).delete(cancel_preview),
-        )
-        .route("/api/preview/{id}/{file}", get(preview_file))
-        .route("/api/output/{id}", get(download_output))
-        .route("/api/summary/{id}", get(download_summary))
-        .with_state(state)
 }
 
 #[derive(Deserialize)]
@@ -669,4 +652,23 @@ async fn download_summary(
         ],
         bytes,
     ))
+}
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/api/config", get(get_config))
+        .route("/api/tags", get(autocomplete_tags))
+        .route("/api/people", get(autocomplete_people))
+        .route("/api/clips", post(search_clips))
+        .route("/api/render", post(start_render))
+        .route("/api/render/{id}", get(render_status))
+        .route("/api/preview", post(start_preview))
+        .route(
+            "/api/preview/{id}",
+            get(render_status).delete(cancel_preview),
+        )
+        .route("/api/preview/{id}/{file}", get(preview_file))
+        .route("/api/output/{id}", get(download_output))
+        .route("/api/summary/{id}", get(download_summary))
+        .with_state(state)
 }

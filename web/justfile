@@ -1,0 +1,21 @@
+[default]
+default:
+    @just --list
+
+install:
+    npm ci
+
+format:
+    npm run format
+
+lint:
+    npm run lint
+
+check:
+    npm run check
+
+build:
+    npm run build
+
+dev:
+    npm run dev

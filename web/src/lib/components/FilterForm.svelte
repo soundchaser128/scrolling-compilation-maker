@@ -16,7 +16,16 @@
   function initialSearch(): ClipSearch {
     return initial
       ? { ...initial }
-      : { query: "", tags: [], people: [], orientation: "any", category: "", order: "relevance" };
+      : {
+          query: "",
+          tags: [],
+          people: [],
+          orientation: "any",
+          category: "",
+          order: "relevance",
+          maxDurationSeconds: 60,
+          withImages: false,
+        };
   }
 
   let filters = $state(initialSearch());
@@ -117,6 +126,10 @@
           <option value="professional">Professional</option>
           <option value="independent">Independent</option>
         </select>
+      </label>
+      <label class="field">
+        <span>Max duration (seconds)</span>
+        <input type="number" min="1" class="input w-full" bind:value={filters.maxDurationSeconds} />
       </label>
     </div>
   </details>

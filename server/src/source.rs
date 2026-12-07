@@ -5,7 +5,7 @@ use crate::types::{MediaFile, Orientation};
 
 pub mod alexandria;
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ClipOrder {
     #[default]
@@ -14,8 +14,9 @@ pub enum ClipOrder {
     Popularity,
 }
 
+#[derive(Debug)]
 pub struct FetchFilesParams {
-    pub max_clip_duration_ms: Option<u64>,
+    pub max_duration_seconds: Option<f64>,
     pub orientation: Orientation,
     pub tags: Vec<String>,
     pub people: Vec<String>,

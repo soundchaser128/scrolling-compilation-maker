@@ -23,6 +23,8 @@ export interface ClipSearch {
   orientation: Orientation;
   category: string;
   order: ClipOrder;
+  withImages: boolean;
+  maxDurationSeconds: number | null;
 }
 
 export interface ClipPagination {
