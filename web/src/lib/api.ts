@@ -1,4 +1,10 @@
-import type { ClipCandidate, CompilationRequest, RenderRequest, RenderStatus } from "./types";
+import type {
+  ClipCandidate,
+  ClipSearch,
+  CompilationRequest,
+  RenderRequest,
+  RenderStatus,
+} from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -15,8 +21,13 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   tags: (q: string) => req<string[]>(`/api/tags?query=${encodeURIComponent(q)}`),
   people: (q: string) => req<string[]>(`/api/people?query=${encodeURIComponent(q)}`),
-  pool: (body: unknown) =>
-    req<ClipCandidate[]>("/api/pool", { method: "POST", body: JSON.stringify(body) }),
+  pool: ({ query, ...filters }: ClipSearch) => {
+    const path = query ? `/api/pool?query=${encodeURIComponent(query)}` : "/api/pool";
+    return req<ClipCandidate[]>(path, {
+      method: "POST",
+      body: JSON.stringify({ ...filters, max_clip_duration_ms: null }),
+    });
+  },
   render: (body: RenderRequest) =>
     req<{ id: string }>("/api/render", { method: "POST", body: JSON.stringify(body) }),
   preview: (body: CompilationRequest) =>

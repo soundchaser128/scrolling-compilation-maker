@@ -6,16 +6,10 @@
   let { children } = $props();
   let step = $derived(page.route.id === "/edit" ? 2 : page.route.id === "/render" ? 3 : 1);
   let title = $derived(
-    page.route.id === "/"
-      ? "Find clips"
-      : step === 1
-        ? "Pick clips"
-        : step === 2
-          ? "Edit compilation"
-          : "Render compilation",
+    step === 1 ? "Pick clips" : step === 2 ? "Edit compilation" : "Render compilation",
   );
   const stages = [
-    { label: "Pick clips", route: "/clips" },
+    { label: "Pick clips", route: "/" },
     { label: "Edit", route: "/edit" },
     { label: "Render", route: "/render" },
   ] as const;

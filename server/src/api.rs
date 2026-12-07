@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     error::ApiResult,
-    source::{MediaSource, PoolParams},
+    source::{MediaSource, PoolOrder, PoolParams},
     state::AppState,
     types::{FileType, MediaFile, Orientation},
 };
@@ -63,15 +63,16 @@ pub struct PoolRequest {
     #[serde(default)]
     pub with_images: bool,
     #[serde(default = "default_max_duration")]
-    pub max_clip_duration_ms: u64,
+    pub max_clip_duration_ms: Option<u64>,
     #[serde(default = "default_pool_size")]
     pub pool_size: usize,
-    pub seed: Option<f64>,
     pub category: Option<String>,
+    #[serde(default)]
+    pub order: PoolOrder,
 }
 
-fn default_max_duration() -> u64 {
-    30_000
+fn default_max_duration() -> Option<u64> {
+    Some(30_000)
 }
 fn default_pool_size() -> usize {
     50
@@ -82,36 +83,35 @@ pub struct AutocompleteQuery {
     pub query: Option<String>,
 }
 
-#[tracing::instrument(skip_all, fields(pool_size = req.pool_size, max_clip_duration_ms = req.max_clip_duration_ms, with_images = req.with_images))]
+#[tracing::instrument(skip_all, fields(pool_size = req.pool_size, max_clip_duration_ms = ?req.max_clip_duration_ms, with_images = req.with_images))]
 async fn create_pool(
     State(state): State<AppState>,
+    Query(search): Query<AutocompleteQuery>,
     Json(req): Json<PoolRequest>,
 ) -> ApiResult<Json<Vec<ClipCandidate>>> {
-    if !(1..=200).contains(&req.pool_size) || req.max_clip_duration_ms == 0 {
+    if !(1..=200).contains(&req.pool_size) || req.max_clip_duration_ms == Some(0) {
         return Err(crate::error::ApiError::BadRequest(
             "pool size must be 1-200 and duration must be positive".into(),
         ));
     }
-    let seed = req.seed.unwrap_or_else(rand::random);
     let files = state
         .source
         .fetch_pool(PoolParams {
             pool_size: req.pool_size,
             max_clip_duration_ms: req.max_clip_duration_ms,
-            seed,
             orientation: req.orientation,
             tags: req.tags,
             people: req.people,
             with_images: req.with_images,
             category: req.category,
+            query: search.query,
+            order: req.order,
         })
         .await?;
-    let mut candidates: Vec<ClipCandidate> = files
+    let candidates: Vec<ClipCandidate> = files
         .iter()
         .map(|m| candidate(m, &state.config.content_url))
         .collect();
-    candidates.sort_by(|c, d| d.popularity.total_cmp(&c.popularity));
-
     tracing::info!(count = candidates.len(), "created media pool");
     Ok(Json(candidates))
 }

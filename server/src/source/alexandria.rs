@@ -9,7 +9,7 @@ use reqwest::{Client, Url};
 use serde::Deserialize;
 
 use crate::{
-    source::{MediaSource, PoolParams},
+    source::{MediaSource, PoolOrder, PoolParams},
     types::{MediaFile, PageResponse},
 };
 
@@ -44,7 +44,7 @@ impl AlexandriaMediaSource {
 
 #[allow(async_fn_in_trait)]
 impl MediaSource for AlexandriaMediaSource {
-    #[tracing::instrument(skip_all, fields(pool_size = params.pool_size, max_clip_duration_ms = params.max_clip_duration_ms, with_images = params.with_images), err)]
+    #[tracing::instrument(skip_all, fields(pool_size = params.pool_size, max_clip_duration_ms = ?params.max_clip_duration_ms, with_images = params.with_images), err)]
     async fn fetch_pool(&self, params: PoolParams) -> Result<Vec<MediaFile>> {
         let mut candidates: Vec<MediaFile> = Vec::new();
         let mut seen_files = HashSet::new();
@@ -58,7 +58,20 @@ impl MediaSource for AlexandriaMediaSource {
         if queries.is_empty() {
             queries.push((None, 0));
         }
-        let seed = params.seed.to_string();
+        let query = params
+            .query
+            .as_deref()
+            .map(str::trim)
+            .filter(|q| !q.is_empty());
+        let order = match (params.order, query) {
+            (PoolOrder::Relevance, None) => PoolOrder::Newest,
+            (order, _) => order,
+        };
+        let sort = match order {
+            PoolOrder::Relevance => "relevance",
+            PoolOrder::Newest => "seqId,desc",
+            PoolOrder::Popularity => "popularity,desc",
+        };
 
         while !queries.is_empty() && candidates.len() < params.pool_size * 3 {
             let mut next_queries = Vec::new();
@@ -68,12 +81,14 @@ impl MediaSource for AlexandriaMediaSource {
                 url.set_path("/api/file");
                 {
                     let mut q = url.query_pairs_mut();
-                    q.append_pair("sort", "random");
+                    q.append_pair("sort", sort);
                     q.append_pair("fileType", "video");
                     q.append_pair("size", "50");
                     q.append_pair("page", &page.to_string());
-                    q.append_pair("seed", &seed);
                     q.append_pair("withTags", "true");
+                    if let Some(query) = query {
+                        q.append_pair("query", query);
+                    }
                     if let Some(category) = &params.category
                         && category.trim().len() > 0
                     {
@@ -119,7 +134,10 @@ impl MediaSource for AlexandriaMediaSource {
                     {
                         continue; // missing dimensions/duration
                     }
-                    if m.duration.unwrap_or(0) > params.max_clip_duration_ms {
+                    if params
+                        .max_clip_duration_ms
+                        .is_some_and(|max| m.duration.unwrap_or(0) > max)
+                    {
                         continue;
                     }
                     media.push_back(m);
@@ -145,6 +163,15 @@ impl MediaSource for AlexandriaMediaSource {
             queries = next_queries;
         }
 
+        // Merge ordered results from separate people searches where the sort key is available.
+        match order {
+            PoolOrder::Newest => candidates.sort_by_key(|m| std::cmp::Reverse(m.seq_id)),
+            PoolOrder::Popularity => {
+                candidates.sort_by(|a, b| b.popularity.total_cmp(&a.popularity));
+            }
+            PoolOrder::Relevance => {}
+        }
+
         let src = self.clone();
         let pool: Vec<MediaFile> = stream::iter(candidates.into_iter())
             .map(|m| {
@@ -157,15 +184,12 @@ impl MediaSource for AlexandriaMediaSource {
                     }
                 }
             })
-            .buffer_unordered(8)
+            .buffered(8)
             .filter_map(|m| async move { m })
             .take(params.pool_size)
             .collect()
             .await;
 
-        if pool.is_empty() {
-            bail!("No suitable media found");
-        }
         if pool.len() < params.pool_size {
             tracing::warn!(
                 returned = pool.len(),
@@ -270,7 +294,7 @@ mod tests {
             "content": ids.into_iter().map(|id| json!({
                 "id": Uuid::from_u128(id), "fileType": "video", "width": 640,
                 "height": 480, "duration": 1000, "mimeType": "video/mp4",
-                "popularity": 0.0, "tags": []
+                "popularity": 0.0, "tags": [], "seqId": id, "slug": "clip"
             })).collect::<Vec<_>>(),
             "page": {"size": 50, "number": page, "totalElements": 3, "totalPages": total_pages}
         }))
@@ -297,28 +321,35 @@ mod tests {
             let pool = source
                 .fetch_pool(PoolParams {
                     pool_size: 10,
-                    max_clip_duration_ms: 30_000,
-                    seed: 0.5,
+                    max_clip_duration_ms: Some(30_000),
                     orientation: Orientation::Portrait,
                     tags: vec!["tag".into()],
                     people: people.into_iter().map(String::from).collect(),
                     with_images: true,
                     category: None,
+                    query: Some("two words & punctuation".into()),
+                    order: PoolOrder::Relevance,
                 })
                 .await
                 .unwrap();
-            let ids: HashSet<_> = pool.iter().map(|file| file.id).collect();
-            assert_eq!(pool.len(), expected_ids.len());
-            assert_eq!(ids, expected_ids.into_iter().map(Uuid::from_u128).collect());
+            let ids: Vec<_> = pool.iter().map(|file| file.id).collect();
+            assert_eq!(
+                ids,
+                expected_ids
+                    .into_iter()
+                    .map(Uuid::from_u128)
+                    .collect::<Vec<_>>()
+            );
             let recorded = requests.lock().await;
             assert_eq!(recorded.len(), expected_requests);
             for query in recorded.iter() {
                 for (key, value) in [
-                    ("seed", "0.5"),
                     ("tag", "tag"),
                     ("orientation", "Portrait"),
                     ("fileType", "video"),
                     ("fileType", "image"),
+                    ("query", "two words & punctuation"),
+                    ("sort", "relevance"),
                 ] {
                     assert!(query.contains(&(key.into(), value.into())));
                 }

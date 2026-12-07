@@ -14,6 +14,17 @@ export interface ClipCandidate {
 }
 
 export type Orientation = "portrait" | "landscape" | "square" | "any";
+export type ClipOrder = "relevance" | "newest" | "popularity";
+
+export interface ClipSearch {
+  query: string;
+  tags: string[];
+  people: string[];
+  orientation: Orientation;
+  category: string;
+  order: ClipOrder;
+}
+
 export type Codec = "x264" | "hevc" | "av1";
 export type Quality = "low" | "medium" | "high" | "veryhigh";
 export type Effort = "low" | "medium" | "high";

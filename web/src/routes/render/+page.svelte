@@ -12,8 +12,7 @@
   let loading = $state(false);
   let error = $state<string | null>(null);
   onMount(() => {
-    if (workflow.clips === null) void goto(resolve("/"), { replaceState: true });
-    else if (chosen.length < 2) void goto(resolve("/clips"), { replaceState: true });
+    if (chosen.length < 2) void goto(resolve("/"), { replaceState: true });
   });
 
   async function onRender(body: RenderRequest) {
@@ -32,7 +31,7 @@
   }
 </script>
 
-{#if workflow.clips !== null && chosen.length >= 2}
+{#if chosen.length >= 2}
   {#if error}<div class="alert alert-error mb-6" role="alert">{error}</div>{/if}
   {#if loading}<div class="mb-6 flex items-center gap-3 text-sm">
       <span class="loading loading-sm loading-spinner"></span> Working on it…

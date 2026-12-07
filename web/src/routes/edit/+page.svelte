@@ -36,8 +36,7 @@
   }
 
   onMount(() => {
-    if (workflow.clips === null) void goto(resolve("/"), { replaceState: true });
-    else if (chosen.length < 2) void goto(resolve("/clips"), { replaceState: true });
+    if (chosen.length < 2) void goto(resolve("/"), { replaceState: true });
   });
 
   function moveClip(id: string, to: number) {
@@ -90,7 +89,7 @@
 
 {#if active && chosen.length >= 2}
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <a class="btn btn-ghost btn-sm -ml-3" href={resolve("/clips")}>← Pick clips</a>
+    <a class="btn btn-ghost btn-sm -ml-3" href={resolve("/")}>← Pick clips</a>
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-sm" onclick={() => settings.showModal()}>Output settings</button>
       <button

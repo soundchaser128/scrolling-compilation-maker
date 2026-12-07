@@ -1,106 +1,123 @@
 <script lang="ts">
-  import type { Orientation } from "#lib/types.js";
   import { api } from "#lib/api.js";
+  import type { ClipSearch } from "#lib/types.js";
   import Autocomplete from "./Autocomplete.svelte";
-  let tags = $state<string[]>([]);
-  let people = $state<string[]>([]);
+
+  let {
+    initial,
+    loading,
+    onSearch,
+  }: {
+    initial: ClipSearch | null;
+    loading: boolean;
+    onSearch: (search: ClipSearch) => void;
+  } = $props();
+
+  function initialSearch(): ClipSearch {
+    return initial
+      ? { ...initial }
+      : { query: "", tags: [], people: [], orientation: "any", category: "", order: "relevance" };
+  }
+
+  let filters = $state(initialSearch());
   let tagInput = $state("");
   let personInput = $state("");
-  let orientation = $state<Orientation>("any");
-  let maxDuration = $state(30);
-  let poolSize = $state(50);
-  let category = $state("");
+  let activeFilters = $derived(
+    Number(filters.tags.length > 0 || tagInput.trim() !== "") +
+      Number(filters.people.length > 0 || personInput.trim() !== "") +
+      Number(filters.orientation !== "any") +
+      Number(filters.category !== ""),
+  );
 
-  let { onGenerate }: { onGenerate: (f: Filters) => void } = $props();
+  function enteredItems(items: string[], input: string) {
+    const pending = input
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return [...new Set([...items, ...pending])];
+  }
 
-  export type Filters = {
-    tags: string[];
-    people: string[];
-    orientation: Orientation;
-    max_clip_duration_ms: number;
-    pool_size: number;
-    category: string;
-  };
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (loading) return;
+
+    filters.tags = enteredItems(filters.tags, tagInput);
+    filters.people = enteredItems(filters.people, personInput);
+    tagInput = "";
+    personInput = "";
+    onSearch({ ...filters, query: filters.query.trim() });
+  }
 </script>
 
-<div>
-  <section class="card bg-base-100 card-border shadow-sm">
-    <div class="card-body p-6 sm:p-8">
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
-        <Autocomplete
-          label="Tags"
-          placeholder="e.g. nature, travel"
-          bind:value={tagInput}
-          bind:items={tags}
-          search={api.tags}
-        />
-        <Autocomplete
-          label="People"
-          placeholder="Search people"
-          bind:value={personInput}
-          bind:items={people}
-          search={api.people}
-        />
-        <label class="field">
-          <span>Orientation</span>
-          <select class="select w-full" bind:value={orientation}>
-            <option value="any">Any orientation</option>
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-            <option value="square">Square</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Maximum clip duration</span>
-          <div class="input w-full">
-            <input type="number" min="1" max="300" bind:value={maxDuration} />
-            <span class="text-base-content/50 text-xs">seconds</span>
-          </div>
-        </label>
-        <label class="field">
-          <span>Pool size</span>
-          <div class="input w-full">
-            <input type="number" min="5" max="200" bind:value={poolSize} />
-            <span class="text-base-content/50 text-xs">clips</span>
-          </div>
-        </label>
+<form
+  role="search"
+  aria-label="Clip library"
+  class="rounded-box border-base-300 bg-base-100 mb-5 border"
+  onsubmit={submit}
+>
+  <div
+    class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto_12rem]"
+  >
+    <label class="field">
+      <span>Search clips</span>
+      <input
+        type="search"
+        name="query"
+        class="input input-lg w-full font-normal"
+        placeholder="Search the library"
+        bind:value={filters.query}
+      />
+    </label>
+    <button type="submit" class="btn btn-lg" disabled={loading}>Search</button>
+    <label class="field col-span-2 md:col-span-1">
+      <span>Order by</span>
+      <select class="select md:select-lg w-full text-sm font-normal" bind:value={filters.order}>
+        <option value="relevance">Best match</option>
+        <option value="newest">Newest</option>
+        <option value="popularity">Most popular</option>
+      </select>
+    </label>
+  </div>
 
-        <label class="field">
-          <span>Category</span>
-          <select bind:value={category} class="select w-full">
-            <option value="">All</option>
-            <option value="rule34">Rule 34</option>
-            <option value="professional">Professional</option>
-            <option value="independent">Independent</option>
-          </select>
-        </label>
-      </div>
-      <div class="border-base-300 mt-7 border-t pt-6">
-        <button
-          class="btn btn-neutral w-full sm:w-auto"
-          onclick={() =>
-            onGenerate({
-              tags: [
-                ...tags,
-                ...tagInput
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              ],
-              people: [
-                ...people,
-                ...personInput
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              ],
-              orientation,
-              max_clip_duration_ms: maxDuration * 1000,
-              pool_size: poolSize,
-              category,
-            })}>Generate clip pool <span aria-hidden="true">→</span></button
-        >
-      </div>
+  <details
+    class="collapse-arrow border-base-300 collapse z-20 overflow-visible rounded-t-none border-t"
+  >
+    <summary class="collapse-title min-h-0 px-4 py-3 text-sm font-semibold">
+      Filters{activeFilters ? ` (${activeFilters})` : ""}
+    </summary>
+    <div class="collapse-content grid gap-4 px-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Autocomplete
+        label="Tags"
+        placeholder="Search tags"
+        bind:value={tagInput}
+        bind:items={filters.tags}
+        search={api.tags}
+      />
+      <Autocomplete
+        label="People"
+        placeholder="Search people"
+        bind:value={personInput}
+        bind:items={filters.people}
+        search={api.people}
+      />
+      <label class="field">
+        <span>Orientation</span>
+        <select class="select w-full" bind:value={filters.orientation}>
+          <option value="any">Any orientation</option>
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+          <option value="square">Square</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select class="select w-full" bind:value={filters.category}>
+          <option value="">All categories</option>
+          <option value="rule34">Rule 34</option>
+          <option value="professional">Professional</option>
+          <option value="independent">Independent</option>
+        </select>
+      </label>
     </div>
-  </section>
-</div>
+  </details>
+</form>

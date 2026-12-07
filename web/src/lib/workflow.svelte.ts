@@ -1,4 +1,5 @@
-import type { ClipCandidate, CompilationRequest } from "#lib/types.js";
+import { SvelteMap } from "svelte/reactivity";
+import type { ClipCandidate, ClipSearch, CompilationRequest } from "#lib/types.js";
 import {
   clipWidth,
   defaultTiming,
@@ -9,6 +10,8 @@ import {
 
 interface WorkflowData {
   clips: ClipCandidate[] | null;
+  retainedClips: ClipCandidate[];
+  search: ClipSearch | null;
   selected: string[];
   ranges: Record<string, [number, number]>;
   jobId: string | null;
@@ -19,6 +22,8 @@ interface WorkflowData {
 
 const empty = (): WorkflowData => ({
   clips: null,
+  retainedClips: [],
+  search: null,
   selected: [],
   ranges: {},
   jobId: null,
@@ -57,9 +62,12 @@ export function saveWorkflow() {
 }
 
 export function selectedClips(): ClipCandidate[] {
-  const pool = Object.fromEntries((workflow.clips ?? []).map((clip) => [clip.id, clip]));
+  const pool = new SvelteMap(
+    [...(workflow.clips ?? []), ...workflow.retainedClips].map((clip) => [clip.id, clip]),
+  );
   return workflow.selected.flatMap((id) => {
-    return Object.hasOwn(pool, id) ? [pool[id]] : [];
+    const clip = pool.get(id);
+    return clip ? [clip] : [];
   });
 }
 
