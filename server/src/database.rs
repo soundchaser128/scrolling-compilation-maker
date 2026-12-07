@@ -1,3 +1,4 @@
+use color_eyre::eyre::bail;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use uuid::Uuid;
@@ -24,6 +25,18 @@ pub struct ProjectDetailsResponse {
 
     pub render_id: Option<String>,
     pub render_error: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SaveProjectError {
+    #[error("project {0} not found")]
+    NotFound(Uuid),
+
+    #[error("project revision does not match")]
+    RevisionConflict,
+
+    #[error("database error while saving project")]
+    Database(#[from] sqlx::Error),
 }
 
 #[derive(Clone)]
@@ -90,7 +103,7 @@ impl Database {
         id: Uuid,
         project_data: serde_json::Value,
         revision: i64,
-    ) -> sqlx::Result<i64> {
+    ) -> Result<i64, SaveProjectError> {
         let id_string = id.to_string();
         let json = serde_json::to_string(&project_data).unwrap();
         let new_revision = sqlx::query_scalar!(
@@ -102,19 +115,33 @@ impl Database {
             RETURNING revision
         ",
             &json,
-            id_string,
+            &id_string,
             revision
         )
         .fetch_optional(&self.db)
         .await?;
 
-        // TODO if Some(_), everything is fine, otherwise,
-        //  check if the project with that ID exists, then
-        //  return different errors. 404 for no project found,
-        //  409 for no project with that revision (Conflict)
         match new_revision {
-            Some(_) => todo!(),
-            None => todo!(),
+            Some(rev) => Ok(rev),
+            None => {
+                let count =
+                    sqlx::query_scalar!("SELECT count(*) FROM projects WHERE id = $1", &id_string)
+                        .fetch_one(&self.db)
+                        .await?;
+                let project_exists = count != 0;
+                if project_exists {
+                    Err(SaveProjectError::RevisionConflict)
+                } else {
+                    Err(SaveProjectError::NotFound(id))
+                }
+            }
         }
+    }
+
+    pub async fn delete_project(&self, id: Uuid) -> sqlx::Result<()> {
+        sqlx::query!("DELETE FROM projects WHERE id = $1", &id.to_string())
+            .execute(&self.db)
+            .await?;
+        Ok(())
     }
 }
