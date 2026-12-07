@@ -2,7 +2,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
+use axum::http::{HeaderValue, header};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -21,6 +24,7 @@ use crate::types::{
 };
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ClipCandidate {
     pub id: Uuid,
     pub content_url: String,
@@ -57,22 +61,30 @@ fn candidate(m: &MediaFile, content_base: &str) -> ClipCandidate {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ClipFilters {
     #[serde(default)]
     tags: Vec<String>,
+
     #[serde(default)]
     people: Vec<String>,
+
     #[serde(default)]
     orientation: Orientation,
+
     #[serde(default)]
     with_images: bool,
+
     max_clip_duration_ms: Option<u64>,
+
     category: Option<String>,
+
     #[serde(default)]
     order: ClipOrder,
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AutocompleteQuery {
     pub query: Option<String>,
 }
@@ -177,7 +189,7 @@ pub fn router(state: AppState) -> Router {
 }
 
 #[derive(Deserialize)]
-#[allow(unused)]
+#[serde(rename_all = "camelCase")]
 pub struct ClipSelection {
     pub id: Uuid,
     pub content_url: String,
@@ -185,8 +197,7 @@ pub struct ClipSelection {
     pub title: Option<String>,
     #[serde(default)]
     pub alexandria_url: String,
-    #[serde(default = "default_video")]
-    pub file_type: String, // "video" | "image"
+    pub file_type: FileType,
     pub mime_type: String,
     pub width: i32,
     pub height: i32,
@@ -205,6 +216,7 @@ fn default_video() -> String {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenderRequest {
     pub clips: Vec<ClipSelection>,
     #[serde(default = "default_viewport_w")]
@@ -265,7 +277,8 @@ async fn run_render(
         let clips: Vec<_> = req
             .clips
             .iter()
-            .map(|sel| {
+            .enumerate()
+            .map(|(idx, sel)| {
                 let width =
                     (sel.width as u64 * u64::from(req.viewport_height) / sel.height as u64).max(1);
                 let scaled_width = i32::try_from(width.next_multiple_of(2))? as u32;
@@ -280,9 +293,10 @@ async fn run_render(
                         .map(|text| match text {
                             Text::Performers => sel.performers.join(", "),
                             Text::Tags => sel.tags.join(", "),
+                            Text::Index => (idx + 1).to_string(),
                         })
                         .filter(|text| !text.is_empty()),
-                    is_image: sel.file_type == "image",
+                    is_image: sel.file_type == FileType::Image,
                 })
             })
             .collect::<Result<_, _>>()?;
@@ -391,8 +405,8 @@ async fn start_job(
             clip.width <= 0
                 || clip.height <= 0
                 || !http_url(&clip.content_url)
-                || !matches!(clip.file_type.as_str(), "video" | "image")
-                || (clip.file_type == "video"
+                || !matches!(clip.file_type, FileType::Image | FileType::Video)
+                || (clip.file_type == FileType::Video
                     && (clip.end_ms <= clip.start_ms || clip.end_ms >= u64::MAX / 1_000_000))
         })
     {
@@ -452,6 +466,7 @@ async fn cancel_preview(
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenderStatus {
     pub state: String,
     pub progress: f32,
@@ -503,10 +518,6 @@ async fn render_status(
         error: s.error,
     }))
 }
-
-use axum::body::Body;
-use axum::http::{HeaderValue, header};
-use axum::response::IntoResponse;
 
 async fn preview_file(
     State(state): State<AppState>,

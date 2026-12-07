@@ -22,9 +22,9 @@
   let chosen = $derived(selectedClips());
   let issue = $derived(compilationIssue(chosen, workflow.timing));
   let {
-    viewport_width: width,
-    viewport_height: height,
-    duration_secs: duration,
+    viewportWidth: width,
+    viewportHeight: height,
+    durationSecs: duration,
   } = $derived(workflow.timing);
 </script>
 

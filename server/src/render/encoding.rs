@@ -7,7 +7,7 @@ use super::{RenderMode, element};
 use crate::types::{Codec, Effort, Quality};
 
 #[derive(Clone, Copy)]
-pub(crate) struct ExportEncoding {
+pub struct ExportEncoding {
     pub codec: Codec,
     pub quality: Quality,
     pub effort: Effort,
@@ -108,7 +108,7 @@ impl ExportEncoding {
     }
 }
 
-pub(super) fn attach(
+pub fn attach(
     pipeline: &gst::Pipeline,
     video: &gst::Pad,
     audio: Option<&gst::Pad>,

@@ -156,7 +156,7 @@
               onclick={() => (activeId = clip.id)}
             >
               <span class="text-xs font-medium"
-                >{index + 1} · {clip.file_type === "video" ? "Video" : "Image"}</span
+                >{index + 1} · {clip.fileType === "video" ? "Video" : "Image"}</span
               >
               <span class="w-full truncate" title={clip.title || undefined}
                 >{clip.title || "Untitled clip"}</span

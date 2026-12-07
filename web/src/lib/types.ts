@@ -1,10 +1,10 @@
 export interface ClipCandidate {
   id: string;
-  content_url: string;
+  contentUrl: string;
   title: string | null;
-  alexandria_url: string;
-  file_type: "video" | "image";
-  mime_type: string;
+  alexandriaUrl: string;
+  fileType: "video" | "image";
+  mimeType: string;
   width: number;
   height: number;
   duration_ms: number;
@@ -29,7 +29,7 @@ export interface ClipPagination {
   page: number;
   first: boolean;
   last: boolean;
-  total_pages: number;
+  totalPages: number;
   size: number;
 }
 
@@ -44,24 +44,24 @@ export type Easing = "linear" | "ease";
 
 export interface ClipSelection {
   id: string;
-  content_url: string;
+  contentUrl: string;
   title: string | null;
-  alexandria_url: string;
-  file_type: "video" | "image";
-  mime_type: string;
+  alexandriaUrl: string;
+  fileType: "video" | "image";
+  mimeType: string;
   width: number;
   height: number;
-  start_ms: number;
-  end_ms: number;
+  startMs: number;
+  endMs: number;
   performers: string[];
   tags: string[];
 }
 
 export interface CompilationRequest {
   clips: ClipSelection[];
-  viewport_width: number;
-  viewport_height: number;
-  duration_secs: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  durationSecs: number;
   easing: Easing;
   text: "performers" | "tags" | null;
   crop: string | null;
@@ -78,7 +78,7 @@ export interface RenderRequest extends CompilationRequest {
 export interface RenderStatus {
   state: "queued" | "running" | "done" | "failed";
   progress: number;
-  preview_url?: string | null;
-  output_path: string | null;
+  previewUrl?: string | null;
+  outputPath: string | null;
   error: string | null;
 }

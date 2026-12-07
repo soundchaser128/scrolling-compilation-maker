@@ -32,6 +32,7 @@ pub struct Pagination {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Page<T> {
     pub content: Vec<T>,
     /// Zero-based page number.

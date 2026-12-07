@@ -12,6 +12,11 @@
   } = $props();
 
   const title = $derived(clip.title || "Untitled clip");
+
+  function thumbnailUrl(clip: ClipCandidate) {
+    // https://cdn.soundchaser128.com/thumbnail/ext/mp4/600/0/1/f45b0a49-8d96-41ab-9cd7-04a31a1ddcb5.webp
+    return `https://cdn.soundchaser128.com/thumbnail/ext/${clip.fileType}/600/0/1/${clip.id}.webp`;
+  }
 </script>
 
 <article
@@ -21,24 +26,25 @@
   ]}
 >
   <div class="bg-neutral aspect-4/3">
-    {#if clip.file_type === "video"}
+    {#if clip.fileType === "video"}
       <video
-        src={clip.content_url}
+        src={clip.contentUrl}
         preload="metadata"
         controls
         muted
         playsinline
         aria-label={title}
         class="h-full w-full object-contain"
+        poster={thumbnailUrl(clip)}
       ></video>
     {:else}
-      <img src={clip.content_url} alt="" loading="lazy" class="h-full w-full object-contain" />
+      <img src={clip.contentUrl} alt="" loading="lazy" class="h-full w-full object-contain" />
     {/if}
   </div>
   <div class="card-body gap-2 p-3">
     <h3 class="truncate text-sm font-bold" {title}>{title}</h3>
     <p class="text-base-content/70 truncate text-xs">
-      {clip.file_type === "video" ? `${(clip.duration_ms / 1000).toFixed(1)}s` : "Image"}
+      {clip.fileType === "video" ? `${(clip.duration_ms / 1000).toFixed(1)}s` : "Image"}
       {#if clip.performers.length}
         · {clip.performers.join(", ")}{/if}
     </p>

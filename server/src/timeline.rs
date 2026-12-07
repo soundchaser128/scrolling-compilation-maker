@@ -2,7 +2,7 @@ use color_eyre::eyre::{OptionExt, Result, bail};
 
 use crate::types::{ClipInfo, ScrollEasing};
 
-pub(crate) struct ScrollTimeline {
+pub struct ScrollTimeline {
     pub duration_secs: u32,
     pub max_offset: u32,
     pub easing: ScrollEasing,
@@ -10,7 +10,7 @@ pub(crate) struct ScrollTimeline {
 }
 
 impl ScrollTimeline {
-    pub(crate) fn new(
+    pub fn new(
         clips: &[ClipInfo],
         viewport_width: u32,
         duration_secs: u32,

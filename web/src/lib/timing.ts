@@ -1,17 +1,17 @@
 import type { ClipCandidate, Easing } from "./types.js";
 
 export interface TimingSettings {
-  duration_secs: number;
-  viewport_width: number;
-  viewport_height: number;
+  durationSecs: number;
+  viewportWidth: number;
+  viewportHeight: number;
   easing: Easing;
   crop: string;
 }
 
 export const defaultTiming: TimingSettings = {
-  duration_secs: 60,
-  viewport_width: 1080,
-  viewport_height: 1920,
+  durationSecs: 60,
+  viewportWidth: 1080,
+  viewportHeight: 1920,
   easing: "linear",
   crop: "",
 };
@@ -26,12 +26,12 @@ export interface Visibility {
 export function clipWidth(clip: ClipCandidate, settings: TimingSettings): number {
   let width =
     clip.height > 0
-      ? Math.floor((clip.width * settings.viewport_height) / clip.height)
-      : settings.viewport_width;
+      ? Math.floor((clip.width * settings.viewportHeight) / clip.height)
+      : settings.viewportWidth;
   width += width % 2;
   const match = /^(\d+):(\d+)$/.exec(settings.crop.trim());
   if (match && +match[1] > 0 && +match[2] > 0) {
-    let crop = Math.floor((settings.viewport_height * +match[1]) / +match[2]);
+    let crop = Math.floor((settings.viewportHeight * +match[1]) / +match[2]);
     crop += crop % 2;
     width = Math.min(width, crop);
   }
@@ -61,16 +61,16 @@ export function estimateVisibility(
   settings: TimingSettings,
 ): Record<string, Visibility> {
   const widths = clips.map((clip) => clipWidth(clip, settings));
-  const distance = widths.reduce((sum, width) => sum + width, 0) - settings.viewport_width;
-  if (distance <= 0 || !(settings.duration_secs > 0)) return {};
+  const distance = widths.reduce((sum, width) => sum + width, 0) - settings.viewportWidth;
+  if (distance <= 0 || !(settings.durationSecs > 0)) return {};
   let left = 0;
   return Object.fromEntries(
     clips.map((clip, i) => {
       const enter =
-        timeAtOffset((left - settings.viewport_width) / distance, settings.easing) *
-        settings.duration_secs;
+        timeAtOffset((left - settings.viewportWidth) / distance, settings.easing) *
+        settings.durationSecs;
       left += widths[i];
-      const exit = timeAtOffset(left / distance, settings.easing) * settings.duration_secs;
+      const exit = timeAtOffset(left / distance, settings.easing) * settings.durationSecs;
       return [clip.id, { enter, exit, duration: exit - enter }];
     }),
   );

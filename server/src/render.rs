@@ -9,10 +9,11 @@ use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{OptionExt, Result, WrapErr, bail, ensure, eyre};
 use decode::{AUDIO_RATE, AudioDecoder, VideoDecoder};
-pub(crate) use encoding::ExportEncoding;
+pub use encoding::ExportEncoding;
 use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_app::AppSrc;
+use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use crate::timeline::ScrollTimeline;
@@ -22,14 +23,15 @@ const FPS: u32 = 30;
 const FRAME_QUEUE: u64 = 4;
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 
-#[derive(Clone, Copy, serde::Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub(crate) enum Text {
+pub enum Text {
     Performers,
     Tags,
+    Index,
 }
 
-pub(crate) enum RenderMode {
+pub enum RenderMode {
     Export {
         path: PathBuf,
         encoding: ExportEncoding,
@@ -37,7 +39,7 @@ pub(crate) enum RenderMode {
     Preview(PathBuf),
 }
 
-pub(crate) struct RenderParams {
+pub struct RenderParams {
     pub clips: Vec<ClipInfo>,
     pub mode: RenderMode,
     pub width: u32,
@@ -55,7 +57,7 @@ struct Tile {
     decoder: Option<VideoDecoder>,
 }
 
-pub(crate) fn render(params: RenderParams) -> Result<()> {
+pub fn render(params: RenderParams) -> Result<()> {
     let timeline = ScrollTimeline::new(
         &params.clips,
         params.width,

@@ -5,9 +5,9 @@
   let chosen = $derived(selectedClips());
   let distance = $derived(
     chosen.reduce((sum, clip) => sum + clipWidth(clip, workflow.timing), 0) -
-      workflow.timing.viewport_width,
+      workflow.timing.viewportWidth,
   );
-  let aspect = $derived(`${workflow.timing.viewport_width}:${workflow.timing.viewport_height}`);
+  let aspect = $derived(`${workflow.timing.viewportWidth}:${workflow.timing.viewportHeight}`);
 
   function changed() {
     workflow.jobId = null;
@@ -16,8 +16,8 @@
 
   function setAspect(event: Event) {
     const [width, height] = (event.currentTarget as HTMLSelectElement).value.split(":").map(Number);
-    workflow.timing.viewport_width = width;
-    workflow.timing.viewport_height = height;
+    workflow.timing.viewportWidth = width;
+    workflow.timing.viewportHeight = height;
     changed();
   }
 </script>
@@ -32,7 +32,7 @@
         min="1"
         max="120"
         step="1"
-        bind:value={workflow.timing.duration_secs}
+        bind:value={workflow.timing.durationSecs}
         onchange={changed}
       />
     </label>
@@ -59,8 +59,8 @@
     </label>
   </div>
   <p class="text-base-content/70 mt-3 text-sm">
-    {#if distance > 0 && workflow.timing.duration_secs > 0}
-      {(distance / workflow.timing.duration_secs).toFixed(0)} px/s average scroll speed
+    {#if distance > 0 && workflow.timing.durationSecs > 0}
+      {(distance / workflow.timing.durationSecs).toFixed(0)} px/s average scroll speed
     {:else if distance <= 0}
       The clips must be wider than the output frame for the compilation to scroll.
     {/if}

@@ -21,7 +21,7 @@
   let playbackError = $state("");
   let internalSeek = false;
   let frame: number;
-  const isVideo = $derived(clip.file_type === "video");
+  const isVideo = $derived(clip.fileType === "video");
   const segment = $derived(excerptRange(clip, start, visibility));
   const startMs = $derived(segment[0]);
   const endMs = $derived(segment[1]);
@@ -102,7 +102,7 @@
     {#if isVideo}
       <video
         {@attach registerVideo}
-        src={clip.content_url}
+        src={clip.contentUrl}
         preload="metadata"
         controls
         muted
@@ -124,7 +124,7 @@
         }}
       ></video>
     {:else}
-      <img src={clip.content_url} alt="" class="h-full w-full object-contain" />
+      <img src={clip.contentUrl} alt="" class="h-full w-full object-contain" />
     {/if}
   </div>
 

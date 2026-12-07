@@ -58,7 +58,6 @@ pub struct PageResponse<T> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[allow(dead_code)]
 pub struct PageInfo {
     pub size: u32,
     pub number: u32,
@@ -66,7 +65,7 @@ pub struct PageInfo {
     pub total_pages: u32,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum FileType {
     Video,

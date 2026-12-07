@@ -51,7 +51,7 @@
         aria-label="Render progress"
       ></progress>{#if status?.state === "failed"}<div class="alert alert-error mt-3" role="alert">
           {status.error}
-        </div>{/if}{#if status?.state === "done" && status.output_path}<a
+        </div>{/if}{#if status?.state === "done" && status.outputPath}<a
           class="btn btn-neutral mt-4 self-start"
           href={api.outputUrl(id)}
           rel="external"

@@ -9,8 +9,8 @@ use tokio_util::sync::CancellationToken;
 use super::{ActiveElement, check_bus, element};
 use crate::types::ClipInfo;
 
-pub(super) const AUDIO_RATE: u32 = 48_000;
-pub(super) const AUDIO_FRAME_BYTES: usize = 8;
+pub const AUDIO_RATE: u32 = 48_000;
+pub const AUDIO_FRAME_BYTES: usize = 8;
 
 struct Decoder {
     pipeline: ActiveElement,
@@ -92,7 +92,7 @@ impl Decoder {
     }
 }
 
-pub(super) struct VideoDecoder {
+pub struct VideoDecoder {
     decoder: Decoder,
     current: Option<gst::Buffer>,
     next: Option<gst::Buffer>,
@@ -185,7 +185,7 @@ impl VideoDecoder {
     }
 }
 
-pub(super) struct AudioDecoder {
+pub struct AudioDecoder {
     decoder: Decoder,
     pending: Vec<u8>,
     consumed: usize,

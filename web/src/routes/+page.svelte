@@ -89,8 +89,8 @@
         class="join-item border-base-300 flex items-center border-y px-3 text-sm tabular-nums"
         aria-live="polite"
       >
-        {pagination.page < pagination.total_pages
-          ? `Page ${pagination.page + 1} of ${pagination.total_pages}`
+        {pagination.page < pagination.totalPages
+          ? `Page ${pagination.page + 1} of ${pagination.totalPages}`
           : `Page ${pagination.page + 1}`}
       </span>
       <button

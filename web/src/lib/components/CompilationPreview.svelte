@@ -4,7 +4,7 @@
   import type { CompilationRequest } from "#lib/types.js";
 
   let { request, issue }: { request: CompilationRequest; issue: string | null } = $props();
-  let aspect = $derived(request.viewport_width / request.viewport_height);
+  let aspect = $derived(request.viewportWidth / request.viewportHeight);
   let job = $state<string | null>(null);
   let url = $state<string | null>(null);
   let pending = $state(false);
@@ -57,12 +57,12 @@
         url = null;
         return;
       }
-      if (status.preview_url) {
-        url = status.preview_url;
+      if (status.previewUrl) {
+        url = status.previewUrl;
         pending = false;
       }
       if (status.state !== "done") timer = setTimeout(() => void poll(id, signal), 500);
-      else if (!status.preview_url) {
+      else if (!status.previewUrl) {
         error = "The preview finished without playable media.";
         pending = false;
       }
@@ -156,7 +156,7 @@
     {:else if !url}
       Generate a preview to watch the current clip order, timing, and output settings.
     {:else}
-      {request.duration_secs}s · {request.viewport_width} × {request.viewport_height}
+      {request.durationSecs}s · {request.viewportWidth} × {request.viewportHeight}
     {/if}
   </div>
 </section>

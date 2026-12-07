@@ -76,12 +76,12 @@ export function selectedClips(): ClipCandidate[] {
 export function compilationIssue(clips: ClipCandidate[], timing: TimingSettings): string | null {
   if (clips.length < 2) return "Select at least two clips.";
   if (
-    !Number.isInteger(timing.duration_secs) ||
-    timing.duration_secs < 1 ||
-    timing.duration_secs > 120
+    !Number.isInteger(timing.durationSecs) ||
+    timing.durationSecs < 1 ||
+    timing.durationSecs > 120
   )
     return "Set a duration between 1 and 120 seconds in output settings.";
-  if (clips.reduce((sum, clip) => sum + clipWidth(clip, timing), 0) <= timing.viewport_width)
+  if (clips.reduce((sum, clip) => sum + clipWidth(clip, timing), 0) <= timing.viewportWidth)
     return "Add more clips or choose a narrower output aspect ratio to make room for scrolling.";
   return null;
 }
@@ -97,14 +97,14 @@ export function compilationRequest(): CompilationRequest {
     song: song.trim() || null,
     text: overlay === "none" ? null : overlay,
     clips: chosen.map((clip) => {
-      const [start_ms, end_ms] = excerptRange(clip, ranges[clip.id]?.[0] ?? 0, visibility[clip.id]);
+      const [startMs, endMs] = excerptRange(clip, ranges[clip.id]?.[0] ?? 0, visibility[clip.id]);
       const {
         id,
-        content_url,
+        contentUrl,
         title,
-        alexandria_url,
-        file_type,
-        mime_type,
+        alexandriaUrl,
+        fileType,
+        mimeType,
         width,
         height,
         performers,
@@ -112,15 +112,15 @@ export function compilationRequest(): CompilationRequest {
       } = clip;
       return {
         id,
-        content_url,
+        contentUrl,
         title,
-        alexandria_url,
-        file_type,
-        mime_type,
+        alexandriaUrl,
+        fileType,
+        mimeType,
         width,
         height,
-        start_ms,
-        end_ms,
+        startMs,
+        endMs,
         performers,
         tags,
       };
